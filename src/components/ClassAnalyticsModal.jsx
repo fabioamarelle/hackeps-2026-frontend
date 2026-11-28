@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { BrandMark, Icon } from './Icons.jsx'
+import { BrandMark, Icon, UserIdenticon } from './Icons.jsx'
 import { getClassAnalytics, gradeStudentTask } from '../services/api.js'
 
 export function ClassAnalyticsModal({ classId, className, token, tasks, onClose }) {
@@ -214,11 +214,9 @@ export function ClassAnalyticsModal({ classId, className, token, tasks, onClose 
                         key={student.student_id}
                         className="grid grid-cols-12 items-center gap-3 px-4 py-3 hover:bg-[#1a1e28]/40 transition-colors"
                       >
-                        <div className="col-span-5 flex items-center gap-2">
-                          <span className="h-6 w-6 rounded-full bg-[#1a1e28] text-[10px] font-medium text-[#eef0f5] flex items-center justify-center">
-                            {studentName.charAt(0)}
-                          </span>
-                          <span className="text-xs font-medium text-[#eef0f5]">{studentName}</span>
+                        <div className="col-span-5 flex items-center gap-2.5">
+                          <UserIdenticon seed={student.student_id || studentName} size={24} className="rounded-full flex-shrink-0" />
+                          <span className="text-xs font-medium text-[#eef0f5] truncate">{studentName}</span>
                         </div>
 
                         <div className="col-span-2 text-center font-mono text-xs text-[#a3a9b8]">
