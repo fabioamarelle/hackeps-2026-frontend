@@ -142,3 +142,21 @@ export function unlockHint(token, taskId, answer, graphSnapshot, errorContext = 
 export function getTutorSession(token, taskId) {
   return request(`/tasks/${taskId}/tutor-session`, token, undefined, 'GET')
 }
+
+/**
+ * Analytics and Grading Endpoints
+ */
+export function getClassAnalytics(token, classId, taskId = null) {
+  const query = taskId ? `?task_id=${taskId}` : ''
+  return request(`/classes/${classId}/analytics${query}`, token, undefined, 'GET')
+}
+
+export function gradeStudentTask(token, classId, taskId, studentId, grade, feedback = '') {
+  return request(
+    `/classes/${classId}/tasks/${taskId}/students/${studentId}/grade`,
+    token,
+    { grade: Number(grade), feedback: feedback.trim() },
+    'PUT'
+  )
+}
+

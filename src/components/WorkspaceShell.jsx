@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { Brand, Icon, UserIdenticon } from './Icons.jsx'
 import { GraphEditor } from './GraphEditor.jsx'
 import { TaskCreatorModal } from './TaskCreatorModal.jsx'
+import { ClassAnalyticsModal } from './ClassAnalyticsModal.jsx'
 import { CURATED_CHALLENGES } from '../services/curatedChallenges.js'
 import {
   createClass,
@@ -43,6 +44,7 @@ function WorkspaceShell({ user, role, token, onLogout }) {
   const [tasks, setTasks] = useState([])
   const [activeTaskForEditor, setActiveTaskForEditor] = useState(null)
   const [isTaskCreatorOpen, setIsTaskCreatorOpen] = useState(false)
+  const [isAnalyticsOpen, setIsAnalyticsOpen] = useState(false)
 
   const [appointModalClass, setAppointModalClass] = useState(null)
   const [adminEmail, setAdminEmail] = useState('')
@@ -478,13 +480,23 @@ function WorkspaceShell({ user, role, token, onLogout }) {
               </div>
 
               {selectedClassId && (
-                <button
-                  type="button"
-                  onClick={() => setIsTaskCreatorOpen(true)}
-                  className="btn-primary rounded-lg px-3.5 py-1.5 text-xs"
-                >
-                  + Create task
-                </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setIsAnalyticsOpen(true)}
+                    className="rounded border border-[rgba(238,240,245,0.08)] bg-[#11141c] px-3.5 py-1.5 text-xs text-[#eef0f5] hover:bg-[#1a1e28] flex items-center gap-1.5"
+                  >
+                    <Icon name="book" className="h-3.5 w-3.5 text-[#38bdf8]" />
+                    <span>Class Analytics</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setIsTaskCreatorOpen(true)}
+                    className="btn-primary rounded-lg px-3.5 py-1.5 text-xs"
+                  >
+                    + Create task
+                  </button>
+                </div>
               )}
             </div>
 
@@ -725,6 +737,17 @@ function WorkspaceShell({ user, role, token, onLogout }) {
           token={token}
           onClose={() => setIsTaskCreatorOpen(false)}
           onTaskCreated={(newTask) => setTasks((prev) => [newTask, ...prev])}
+        />
+      )}
+
+      {/* Class Analytics & Grading Modal */}
+      {isAnalyticsOpen && selectedClassId && (
+        <ClassAnalyticsModal
+          classId={selectedClassId}
+          className={activeClass?.name}
+          token={token}
+          tasks={tasks}
+          onClose={() => setIsAnalyticsOpen(false)}
         />
       )}
     </div>
