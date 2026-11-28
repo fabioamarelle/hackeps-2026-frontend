@@ -243,7 +243,7 @@ function WorkspaceShell({ user, role, token, onLogout }) {
             </button>
 
             {userDropdownOpen && (
-              <div className="absolute right-0 mt-2 w-56 rounded-xl border border-[rgba(238,240,245,0.1)] bg-[#11141c] p-2 shadow-xl z-50">
+              <div className="absolute right-0 mt-2 w-56 rounded-xl border border-[rgba(238,240,245,0.1)] bg-[#11141c] p-2 z-50">
                 <div className="px-3 py-2 border-b border-[rgba(238,240,245,0.08)]">
                   <p className="text-xs font-medium text-[#eef0f5]">{displayName}</p>
                   <p className="font-mono text-[11px] text-[#7a8296] truncate">{user?.email}</p>
@@ -458,17 +458,17 @@ function WorkspaceShell({ user, role, token, onLogout }) {
                   <button
                     type="button"
                     onClick={() => setIsAnalyticsOpen(true)}
-                    className="rounded border border-[rgba(238,240,245,0.08)] bg-[#11141c] px-3.5 py-1.5 text-xs text-[#eef0f5] hover:bg-[#1a1e28] flex items-center gap-1.5"
+                    className="btn-secondary rounded-lg px-3.5 py-1.5 text-xs flex items-center gap-1.5"
                   >
-                    <Icon name="book" className="h-3.5 w-3.5 text-[#38bdf8]" />
-                    <span>Class Analytics</span>
+                    <Icon name="book" className="h-3.5 w-3.5 text-[#7a8296]" />
+                    <span>Class analytics</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => setIsTaskCreatorOpen(true)}
                     className="btn-primary rounded-lg px-3.5 py-1.5 text-xs"
                   >
-                    + Create task
+                    Create task
                   </button>
                 </div>
               )}
@@ -590,7 +590,7 @@ function WorkspaceShell({ user, role, token, onLogout }) {
                     onClick={() => setIsTaskCreatorOpen(true)}
                     className="btn-primary rounded-lg px-3 py-1 text-xs"
                   >
-                    + Add task
+                    Add task
                   </button>
                 </div>
 
@@ -638,8 +638,8 @@ function WorkspaceShell({ user, role, token, onLogout }) {
 
             {/* Appoint Co-Admin Modal */}
             {appointModalClass && (
-              <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
-                <div className="surface-card w-full max-w-sm rounded-xl p-5 shadow-xl">
+              <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4">
+                <div className="surface-card w-full max-w-sm rounded-xl p-5">
                   <div className="flex items-center justify-between border-b border-[rgba(238,240,245,0.08)] pb-2.5">
                     <h3 className="text-xs font-medium text-[#eef0f5]">Appoint teacher co-admin</h3>
                     <button

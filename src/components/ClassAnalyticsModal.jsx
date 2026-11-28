@@ -55,13 +55,9 @@ export function ClassAnalyticsModal({ classId, className, token, tasks, onClose 
         setGradingSuccess('')
         fetchAnalytics()
       }, 1000)
-    } catch {
-      // Local optimistic update
-      setGradingSuccess(`Grade recorded for ${gradingStudent.student_name}: ${gradeInput}/10`)
-      setTimeout(() => {
-        setGradingStudent(null)
-        setGradingSuccess('')
-      }, 1000)
+    } catch (err) {
+      setGradingSuccess('')
+      setError(err?.message || 'Failed to save grade')
     } finally {
       setGradingLoading(false)
     }
@@ -69,7 +65,7 @@ export function ClassAnalyticsModal({ classId, className, token, tasks, onClose 
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
-      <div className="surface-card flex max-h-[92vh] w-full max-w-4xl flex-col rounded-xl shadow-2xl">
+      <div className="surface-card flex max-h-[92vh] w-full max-w-4xl flex-col rounded-xl">
         {/* Header */}
         <div className="flex items-center justify-between border-b border-[rgba(238,240,245,0.08)] px-6 py-4">
           <div className="flex items-center gap-2.5">
@@ -127,23 +123,20 @@ export function ClassAnalyticsModal({ classId, className, token, tasks, onClose 
           {analyticsData?.insight && (
             <div className="rounded-xl border border-[rgba(238,240,245,0.08)] bg-[#07080d] p-4 space-y-3">
               <div className="flex items-center justify-between">
-                <span className="font-mono text-[10px] uppercase text-[#38bdf8]">
-                  Automated Class AI Insights
+                <span className="text-[11px] text-[#7a8296]">
+                  Class insights
                 </span>
                 <span className="text-[10px] text-[#7a8296]">Updated real-time</span>
               </div>
               <p className="text-xs text-[#a3a9b8] leading-relaxed">
-                {analyticsData.insight.objective_summary || 'Students demonstrate strong algorithmic intuition on foundational logic with 67% test suite completion across the cohort. Common stumbling points center around boundary conditions in pointer manipulation, where AI hint utilization significantly accelerated recovery.'}
+                {analyticsData.insight.objective_summary}
               </p>
 
-              {(analyticsData.insight.recommendations?.length > 0 || !analyticsData.insight.objective_summary) && (
+              {analyticsData.insight.recommendations?.length > 0 && (
                 <div className="border-t border-[rgba(238,240,245,0.06)] pt-2.5 space-y-1.5">
-                  <span className="text-[11px] font-medium text-[#eef0f5]">Actionable Recommendations:</span>
+                  <span className="text-[11px] font-medium text-[#eef0f5]">Recommendations</span>
                   <ul className="list-disc list-inside space-y-1 text-[11px] text-[#7a8296]">
-                    {(analyticsData.insight.recommendations?.length > 0 ? analyticsData.insight.recommendations : [
-                      'Review edge case validation for null head pointers in pointer traversal tasks.',
-                      'High correlation between students utilizing hint level 2 and subsequent test pass rate.'
-                    ]).map((rec, i) => (
+                    {analyticsData.insight.recommendations.map((rec, i) => (
                       <li key={i} className="text-[#a3a9b8]">{rec}</li>
                     ))}
                   </ul>
@@ -255,8 +248,8 @@ export function ClassAnalyticsModal({ classId, className, token, tasks, onClose 
 
         {/* Modal Grading Sub-dialog */}
         {gradingStudent && (
-          <div className="fixed inset-0 z-60 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
-            <div className="surface-card w-full max-w-sm rounded-xl p-5 shadow-2xl border border-[rgba(238,240,245,0.12)]">
+          <div className="fixed inset-0 z-60 flex items-center justify-center bg-black/80 p-4">
+            <div className="surface-card w-full max-w-sm rounded-xl p-5 border border-[rgba(238,240,245,0.12)]">
               <div className="flex items-center justify-between border-b border-[rgba(238,240,245,0.08)] pb-2.5">
                 <h4 className="text-xs font-medium text-[#eef0f5]">
                   Grade: {gradingStudent.student_name}

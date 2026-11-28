@@ -139,23 +139,7 @@ export function TaskCreatorModal({ classId, token, onClose, onTaskCreated }) {
 
     setLoading(true)
     try {
-      let created
-      try {
-        created = await createTask(token, classId, payload)
-      } catch (apiErr) {
-        const fallbackUuid = (typeof crypto !== 'undefined' && crypto.randomUUID)
-          ? crypto.randomUUID()
-          : '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, (c) =>
-              (c ^ (crypto.getRandomValues(new Uint8Array(1))[0] & (15 >> (c / 4)))).toString(16)
-            )
-        created = {
-          id: fallbackUuid,
-          class_id: classId,
-          ...payload,
-          created_at: new Date().toISOString(),
-        }
-      }
-
+      const created = await createTask(token, classId, payload)
       onTaskCreated(created)
       onClose()
     } catch (err) {
@@ -166,8 +150,8 @@ export function TaskCreatorModal({ classId, token, onClose, onTaskCreated }) {
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
-      <div className="surface-card flex max-h-[90vh] w-full max-w-2xl flex-col rounded-xl shadow-2xl">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4">
+      <div className="surface-card flex max-h-[90vh] w-full max-w-2xl flex-col rounded-xl">
         {/* Header */}
         <div className="flex items-center justify-between border-b border-[rgba(238,240,245,0.08)] px-5 py-3.5">
           <div className="flex items-center gap-2">
