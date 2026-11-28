@@ -70,10 +70,10 @@ export function ClassAnalyticsModal({ classId, className, token, tasks, onClose 
 
   // 1. Grade Distribution buckets [0-4, 5-6, 7-8, 9-10]
   const gradeBuckets = [
-    { label: '0-4 (Needs Help)', count: 0, color: '#f43f5e' },
-    { label: '5-6 (Passing)', count: 0, color: '#f59e0b' },
-    { label: '7-8 (Proficient)', count: 0, color: '#38bdf8' },
-    { label: '9-10 (Mastery)', count: 0, color: '#34d399' },
+    { label: '0 – 4', count: 0, sub: 'Needs help' },
+    { label: '5 – 6', count: 0, sub: 'Passing' },
+    { label: '7 – 8', count: 0, sub: 'Proficient' },
+    { label: '9 – 10', count: 0, sub: 'Mastery' },
   ]
 
   let totalGraded = 0
@@ -105,25 +105,25 @@ export function ClassAnalyticsModal({ classId, className, token, tasks, onClose 
   const passRate = totalRuns > 0 ? Math.round((successRuns / totalRuns) * 100) : 0
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
-      <div className="surface-card flex max-h-[92vh] w-full max-w-4xl flex-col rounded-xl">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4">
+      <div className="surface-card flex max-h-[92vh] w-full max-w-4xl flex-col rounded-xl overflow-hidden border border-[rgba(238,240,245,0.08)] bg-[#0b0d14]">
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-[rgba(238,240,245,0.08)] px-6 py-4">
-          <div className="flex items-center gap-2.5">
+        <div className="flex items-center justify-between border-b border-[rgba(238,240,245,0.08)] bg-[#0e111a] px-6 py-4">
+          <div className="flex items-center gap-3">
             <BrandMark className="h-4 w-4" />
             <div>
               <h2 className="text-sm font-medium text-[#eef0f5]">Class Analytics &amp; Performance</h2>
-              <p className="text-[11px] text-[#7a8296]">{className || 'Classroom'}</p>
+              <p className="text-[11px] text-[#7a8296] mt-0.5">{className || 'Classroom'}</p>
             </div>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2">
             {/* View Mode Switcher */}
-            <div className="flex rounded-lg border border-[rgba(238,240,245,0.08)] bg-[#07080d] p-0.5 text-xs">
+            <div className="flex rounded-lg border border-[rgba(238,240,245,0.08)] bg-[#11141c] p-0.5 text-xs">
               <button
                 type="button"
                 onClick={() => setViewMode('overview')}
-                className={`rounded px-3 py-1 transition-colors ${
+                className={`rounded-md px-3 py-1 transition-colors text-xs ${
                   viewMode === 'overview'
                     ? 'bg-[#1a1e28] text-[#eef0f5] font-medium'
                     : 'text-[#7a8296] hover:text-[#eef0f5]'
@@ -134,7 +134,7 @@ export function ClassAnalyticsModal({ classId, className, token, tasks, onClose 
               <button
                 type="button"
                 onClick={() => setViewMode('roster')}
-                className={`rounded px-3 py-1 transition-colors ${
+                className={`rounded-md px-3 py-1 transition-colors text-xs ${
                   viewMode === 'roster'
                     ? 'bg-[#1a1e28] text-[#eef0f5] font-medium'
                     : 'text-[#7a8296] hover:text-[#eef0f5]'
@@ -147,7 +147,7 @@ export function ClassAnalyticsModal({ classId, className, token, tasks, onClose 
             <button
               type="button"
               onClick={onClose}
-              className="text-xs text-[#7a8296] hover:text-[#eef0f5]"
+              className="text-xs text-[#7a8296] hover:text-[#eef0f5] ml-2 px-2 py-1 rounded hover:bg-[#1a1e28]"
             >
               &times; Close
             </button>
@@ -155,11 +155,11 @@ export function ClassAnalyticsModal({ classId, className, token, tasks, onClose 
         </div>
 
         {/* Content Body */}
-        <div className="flex-1 overflow-y-auto p-6 space-y-6 text-xs">
+        <div className="flex-1 overflow-y-auto p-6 space-y-5 text-xs bg-[#0b0d14]">
           {loading ? (
             <div className="flex flex-col items-center justify-center py-20 gap-3 text-xs text-[#7a8296]">
-              <Icon name="spinner" className="h-6 w-6 animate-spin text-[#38bdf8]" />
-              <span className="font-mono">Loading classroom telemetry...</span>
+              <Icon name="spinner" className="h-5 w-5 animate-spin text-[#eef0f5]" />
+              <span className="font-mono text-[11px]">Loading classroom telemetry...</span>
             </div>
           ) : error ? (
             <div className="rounded-lg border border-red-500/20 bg-red-950/20 p-4 text-xs text-red-300">
@@ -168,15 +168,15 @@ export function ClassAnalyticsModal({ classId, className, token, tasks, onClose 
           ) : (
             <>
               {/* Filter Row */}
-              <div className="flex items-center justify-between border-b border-[rgba(238,240,245,0.08)] pb-3">
+              <div className="flex items-center justify-between pb-1">
                 <span className="text-xs text-[#7a8296]">
-                  Displaying metrics for:
+                  Metrics for:
                 </span>
                 {tasks?.length > 0 && (
                   <select
                     value={selectedTaskFilter}
                     onChange={(e) => setSelectedTaskFilter(e.target.value)}
-                    className="input-field rounded-lg px-2.5 py-1 text-xs text-[#eef0f5]"
+                    className="input-field rounded-lg px-3 py-1 text-xs text-[#eef0f5] bg-[#11141c]"
                   >
                     <option value="">All Tasks Combined</option>
                     {tasks.map((t) => (
@@ -191,15 +191,15 @@ export function ClassAnalyticsModal({ classId, className, token, tasks, onClose 
               {/* KPI Summary Cards */}
               {totals && (
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                  <div className="rounded-lg border border-[rgba(238,240,245,0.08)] bg-[#07080d] p-3.5">
+                  <div className="rounded-xl border border-[rgba(238,240,245,0.06)] bg-[#11141c] p-4">
                     <span className="text-[11px] text-[#7a8296]">Active Roster</span>
-                    <p className="mt-1 font-mono text-xl font-medium text-[#eef0f5]">
+                    <p className="mt-1.5 font-mono text-2xl font-medium text-[#eef0f5]">
                       {totals.active_students}{' '}
                       <span className="text-xs text-[#7a8296]">/ {totals.enrolled_students}</span>
                     </p>
-                    <div className="mt-2 h-1 w-full bg-[#1a1e28] rounded-full overflow-hidden">
+                    <div className="mt-3 h-1 w-full bg-[#1a1e28] rounded-full overflow-hidden">
                       <div
-                        className="h-full bg-[#38bdf8] rounded-full"
+                        className="h-full bg-[#eef0f5] rounded-full opacity-80"
                         style={{
                           width: `${
                             totals.enrolled_students > 0
@@ -211,78 +211,89 @@ export function ClassAnalyticsModal({ classId, className, token, tasks, onClose 
                     </div>
                   </div>
 
-                  <div className="rounded-lg border border-[rgba(238,240,245,0.08)] bg-[#07080d] p-3.5">
+                  <div className="rounded-xl border border-[rgba(238,240,245,0.06)] bg-[#11141c] p-4">
                     <span className="text-[11px] text-[#7a8296]">Class Pass Rate</span>
-                    <p className="mt-1 font-mono text-xl font-medium text-emerald-400">
+                    <p className="mt-1.5 font-mono text-2xl font-medium text-[#4cc38a]">
                       {passRate}%
                     </p>
-                    <div className="mt-2 h-1 w-full bg-[#1a1e28] rounded-full overflow-hidden">
+                    <div className="mt-3 h-1 w-full bg-[#1a1e28] rounded-full overflow-hidden">
                       <div
-                        className="h-full bg-emerald-400 rounded-full"
+                        className="h-full bg-[#4cc38a] rounded-full"
                         style={{ width: `${passRate}%` }}
                       />
                     </div>
                   </div>
 
-                  <div className="rounded-lg border border-[rgba(238,240,245,0.08)] bg-[#07080d] p-3.5">
+                  <div className="rounded-xl border border-[rgba(238,240,245,0.06)] bg-[#11141c] p-4">
                     <span className="text-[11px] text-[#7a8296]">Average Grade</span>
-                    <p className="mt-1 font-mono text-xl font-medium text-[#eef0f5]">
-                      {averageGrade ? `${averageGrade} / 10` : '---'}
+                    <p className="mt-1.5 font-mono text-2xl font-medium text-[#eef0f5]">
+                      {averageGrade ? `${averageGrade} ` : '--- '}
+                      <span className="text-xs text-[#7a8296]">/ 10</span>
                     </p>
                     <p className="mt-2 text-[10px] text-[#7a8296]">
                       {totalGraded} graded submissions
                     </p>
                   </div>
 
-                  <div className="rounded-lg border border-[rgba(238,240,245,0.08)] bg-[#07080d] p-3.5">
+                  <div className="rounded-xl border border-[rgba(238,240,245,0.06)] bg-[#11141c] p-4">
                     <span className="text-[11px] text-[#7a8296]">Hint Interventions</span>
-                    <p className="mt-1 font-mono text-xl font-medium text-[#38bdf8]">
+                    <p className="mt-1.5 font-mono text-2xl font-medium text-[#eef0f5]">
                       {totals.hint_count}
                     </p>
                     <p className="mt-2 text-[10px] text-[#7a8296]">
-                      AI tutoring unlocked
+                      AI tutoring unlocks
                     </p>
                   </div>
                 </div>
               )}
 
               {viewMode === 'overview' ? (
-                <div className="space-y-6">
+                <div className="space-y-4">
                   {/* Two Visual Graphs: Grade Distribution & Run Outcomes */}
                   <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-                    {/* Graph 1: Grade Distribution Bar Chart */}
-                    <div className="rounded-xl border border-[rgba(238,240,245,0.08)] bg-[#07080d] p-4.5">
-                      <div className="flex items-center justify-between mb-4">
-                        <div>
-                          <h3 className="text-xs font-medium text-[#eef0f5]">Cohort Grade Distribution</h3>
-                          <p className="text-[11px] text-[#7a8296] mt-0.5">Performance tiers across students</p>
+                    {/* Graph 1: Grade Distribution Column/Bar View */}
+                    <div className="rounded-xl border border-[rgba(238,240,245,0.06)] bg-[#11141c] p-4 flex flex-col justify-between">
+                      <div>
+                        <div className="flex items-center justify-between pb-1">
+                          <h3 className="text-xs font-medium text-[#eef0f5]">Grade Distribution</h3>
+                          <span className="font-mono text-[10px] text-[#7a8296]">
+                            {totalGraded} graded
+                          </span>
                         </div>
-                        <span className="font-mono text-[10px] text-[#38bdf8] bg-[#38bdf8]/10 px-2 py-0.5 rounded">
-                          {totalGraded} Graded
-                        </span>
+                        <p className="text-[11px] text-[#7a8296]">
+                          Student distribution across score brackets
+                        </p>
                       </div>
 
-                      {/* Bar Visualizer */}
-                      <div className="space-y-3 pt-2">
+                      {/* Bar Rows */}
+                      <div className="space-y-3 mt-4">
                         {gradeBuckets.map((bucket, idx) => {
-                          const pct = Math.round((bucket.count / maxBucketCount) * 100)
+                          const pct = totalGraded > 0 ? Math.round((bucket.count / totalGraded) * 100) : 0
+                          const barWidth = Math.round((bucket.count / maxBucketCount) * 100)
+
                           return (
                             <div key={idx} className="space-y-1">
                               <div className="flex items-center justify-between text-[11px]">
-                                <span className="text-[#a3a9b8]">{bucket.label}</span>
-                                <span className="font-mono font-medium text-[#eef0f5]">
+                                <span className="text-[#a3a9b8]">
+                                  {bucket.label}{' '}
+                                  <span className="text-[#7a8296] text-[10px]">({bucket.sub})</span>
+                                </span>
+                                <span className="font-mono text-[#eef0f5]">
                                   {bucket.count}{' '}
-                                  <span className="text-[#7a8296] text-[10px]">
-                                    ({totalGraded > 0 ? Math.round((bucket.count / totalGraded) * 100) : 0}%)
-                                  </span>
+                                  <span className="text-[#7a8296] text-[10px]">({pct}%)</span>
                                 </span>
                               </div>
-                              <div className="h-2.5 w-full bg-[#11141c] rounded-full overflow-hidden border border-[rgba(238,240,245,0.04)]">
+                              <div className="h-1.5 w-full bg-[#1a1e28] rounded-full overflow-hidden">
                                 <div
-                                  className="h-full rounded-full transition-all duration-500"
+                                  className={`h-full rounded-full transition-all duration-300 ${
+                                    idx === 0 && bucket.count > 0
+                                      ? 'bg-[#e5484d]'
+                                      : idx === 3
+                                      ? 'bg-[#4cc38a]'
+                                      : 'bg-[#eef0f5]'
+                                  }`}
                                   style={{
-                                    width: `${Math.max(pct, bucket.count > 0 ? 8 : 0)}%`,
-                                    backgroundColor: bucket.color,
+                                    width: `${bucket.count > 0 ? Math.max(barWidth, 4) : 0}%`,
                                   }}
                                 />
                               </div>
@@ -292,78 +303,76 @@ export function ClassAnalyticsModal({ classId, className, token, tasks, onClose 
                       </div>
                     </div>
 
-                    {/* Graph 2: Test Suite Success vs Failure Ratio */}
-                    <div className="rounded-xl border border-[rgba(238,240,245,0.08)] bg-[#07080d] p-4.5 flex flex-col justify-between">
+                    {/* Graph 2: Test Suite Success vs Failure Telemetry */}
+                    <div className="rounded-xl border border-[rgba(238,240,245,0.06)] bg-[#11141c] p-4 flex flex-col justify-between">
                       <div>
-                        <div className="flex items-center justify-between mb-2">
+                        <div className="flex items-center justify-between pb-1">
                           <h3 className="text-xs font-medium text-[#eef0f5]">Execution Telemetry</h3>
                           <span className="font-mono text-[10px] text-[#7a8296]">
-                            {totalRuns} Total Runs
+                            {totalRuns} total runs
                           </span>
                         </div>
                         <p className="text-[11px] text-[#7a8296]">
-                          Real-time breakdown of test suite runs across the classroom
+                          Aggregate pass rate across all student test runs
                         </p>
-
-                        {/* Visual Ratio Bar */}
-                        <div className="mt-5 space-y-3">
-                          <div className="h-5 w-full bg-[#11141c] rounded-lg overflow-hidden flex border border-[rgba(238,240,245,0.08)]">
-                            <div
-                              style={{ width: `${passRate}%` }}
-                              className="bg-emerald-500 h-full flex items-center justify-center text-[10px] font-mono font-medium text-black transition-all duration-500"
-                            >
-                              {passRate > 15 && `${passRate}%`}
-                            </div>
-                            <div
-                              style={{ width: `${100 - passRate}%` }}
-                              className="bg-rose-500 h-full flex items-center justify-center text-[10px] font-mono font-medium text-white transition-all duration-500"
-                            >
-                              {100 - passRate > 15 && `${100 - passRate}%`}
-                            </div>
-                          </div>
-
-                          <div className="grid grid-cols-2 gap-3 pt-2">
-                            <div className="rounded-lg border border-emerald-500/20 bg-emerald-950/20 p-2.5">
-                              <span className="text-[10px] text-emerald-400 font-medium">Successful Runs</span>
-                              <p className="text-base font-mono font-semibold text-emerald-300 mt-0.5">
-                                {successRuns}
-                              </p>
-                            </div>
-                            <div className="rounded-lg border border-rose-500/20 bg-rose-950/20 p-2.5">
-                              <span className="text-[10px] text-rose-400 font-medium">Failed Runs</span>
-                              <p className="text-base font-mono font-semibold text-rose-300 mt-0.5">
-                                {errorRuns}
-                              </p>
-                            </div>
-                          </div>
-                        </div>
                       </div>
 
-                      {/* Quick insight callout */}
-                      <div className="mt-4 border-t border-[rgba(238,240,245,0.06)] pt-3 text-[11px] text-[#7a8296]">
-                        {totals?.hint_count > 0 ? (
-                          <span>
-                            Students requested <strong className="text-[#38bdf8]">{totals.hint_count}</strong> hint questions to unblock failing logic.
-                          </span>
-                        ) : (
-                          <span>No hint unlock interventions requested yet.</span>
-                        )}
+                      <div className="space-y-3 mt-4">
+                        {/* Two-segment slim ratio track */}
+                        <div className="space-y-1.5">
+                          <div className="flex items-center justify-between text-[11px]">
+                            <span className="text-[#a3a9b8]">Pass ratio</span>
+                            <span className="font-mono text-xs text-[#eef0f5]">{passRate}%</span>
+                          </div>
+                          <div className="h-2 w-full bg-[#1a1e28] rounded-full overflow-hidden flex">
+                            <div
+                              style={{ width: `${passRate}%` }}
+                              className="bg-[#4cc38a] h-full transition-all duration-300"
+                            />
+                            <div
+                              style={{ width: `${100 - passRate}%` }}
+                              className="bg-[#e5484d] h-full opacity-80 transition-all duration-300"
+                            />
+                          </div>
+                        </div>
+
+                        {/* Metric pills */}
+                        <div className="grid grid-cols-2 gap-3 pt-2">
+                          <div className="rounded-lg border border-[rgba(238,240,245,0.06)] bg-[#0e111a] p-2.5">
+                            <div className="flex items-center gap-1.5">
+                              <span className="h-1.5 w-1.5 rounded-full bg-[#4cc38a]" />
+                              <span className="text-[10px] text-[#7a8296]">Passed</span>
+                            </div>
+                            <p className="font-mono text-base font-medium text-[#eef0f5] mt-1">
+                              {successRuns}
+                            </p>
+                          </div>
+                          <div className="rounded-lg border border-[rgba(238,240,245,0.06)] bg-[#0e111a] p-2.5">
+                            <div className="flex items-center gap-1.5">
+                              <span className="h-1.5 w-1.5 rounded-full bg-[#e5484d]" />
+                              <span className="text-[10px] text-[#7a8296]">Failed</span>
+                            </div>
+                            <p className="font-mono text-base font-medium text-[#eef0f5] mt-1">
+                              {errorRuns}
+                            </p>
+                          </div>
+                        </div>
                       </div>
                     </div>
                   </div>
 
-                  {/* AI Pedagogical Summary */}
+                  {/* AI Pedagogical Summary (only if real data present) */}
                   {analyticsData?.insight?.objective_summary && (
-                    <div className="rounded-xl border border-[rgba(238,240,245,0.08)] bg-[#07080d] p-4 space-y-3">
+                    <div className="rounded-xl border border-[rgba(238,240,245,0.06)] bg-[#11141c] p-4 space-y-2.5">
                       <div className="flex items-center justify-between">
-                        <span className="text-[11px] font-medium text-[#eef0f5]">Class Insights</span>
+                        <span className="text-xs font-medium text-[#eef0f5]">Class Insights</span>
                         <span className="text-[10px] text-[#7a8296]">Real-time synthesis</span>
                       </div>
                       <p className="text-xs text-[#a3a9b8] leading-relaxed">
                         {analyticsData.insight.objective_summary}
                       </p>
                       {analyticsData.insight.recommendations?.length > 0 && (
-                        <div className="border-t border-[rgba(238,240,245,0.06)] pt-2.5 space-y-1.5">
+                        <div className="border-t border-[rgba(238,240,245,0.06)] pt-2.5 space-y-1">
                           <span className="text-[11px] font-medium text-[#eef0f5]">Recommendations</span>
                           <ul className="list-disc list-inside space-y-1 text-[11px] text-[#7a8296]">
                             {analyticsData.insight.recommendations.map((rec, i) => (
