@@ -1,0 +1,20 @@
+{
+  "rewrites": [
+    {
+      "source": "/auth/:path*",
+      "destination": "https://hackeps-2026-backend.vercel.app/auth/:path*"
+    },
+    {
+      "source": "/classes/:path*",
+      "destination": "https://hackeps-2026-backend.vercel.app/classes/:path*"
+    },
+    {
+      "source": "/tasks/:path*",
+      "destination": "https://hackeps-2026-backend.vercel.app/tasks/:path*"
+    },
+    {
+      "source": "/(.*)",
+      "destination": "/index.html"
+    }
+  ]
+}

@@ -1,9 +1,6 @@
-// In local development, use relative paths so Vite's dev proxy forwards requests and avoids CORS.
-// In production, fallback to VITE_API_URL.
-const isDev = import.meta.env.DEV
-const API_URL = isDev
-  ? ''
-  : (import.meta.env.VITE_API_URL || 'http://localhost:5000').replace(/\/+$/, '')
+// When deployed on Vercel or running locally with Vite proxy, relative requests (/auth, /classes, /tasks)
+// are automatically proxied directly to the backend to completely avoid CORS and browser connection blocks.
+const API_URL = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '')
 
 function getErrorMessage(data, status) {
   const detail = data && typeof data === 'object' ? data.detail || data.message : data
