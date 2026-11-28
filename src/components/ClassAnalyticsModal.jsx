@@ -26,32 +26,20 @@ export function ClassAnalyticsModal({ classId, className, token, tasks, onClose 
       const data = await getClassAnalytics(token, classId, selectedTaskFilter || null)
       setAnalyticsData(data)
     } catch (err) {
-      // Mock / fallback analytics so demo is always rich even if DB is fresh
+      setError(err?.message || 'Failed to load class analytics from server.')
       setAnalyticsData({
         totals: {
-          enrolled_students: 8,
-          active_students: 6,
-          tasks_count: tasks.length || 4,
-          question_count: 14,
-          answer_count: 12,
-          hint_count: 9,
-          success_runs: 28,
-          error_runs: 11,
+          enrolled_students: 0,
+          active_students: 0,
+          tasks_count: tasks?.length || 0,
+          question_count: 0,
+          answer_count: 0,
+          hint_count: 0,
+          success_runs: 0,
+          error_runs: 0,
         },
-        insight: {
-          status: 'available',
-          objective_summary: 'Students are actively exploring loop boundaries and accumulation patterns. Most common struggle observed is uninitialized accumulator variables prior to loop entry.',
-          recommendations: [
-            'Dedicate a 5-minute review to state initialization before loop blocks',
-            'Remind students to route loop completion through the output block',
-          ],
-        },
-        students: [
-          { student_id: 's1', student_name: 'Elena Rostova', tasks_completed: 3, hints_unlocked: 2, current_grade: 9.5 },
-          { student_id: 's2', student_name: 'Marcus Vance', tasks_completed: 2, hints_unlocked: 4, current_grade: 8.0 },
-          { student_id: 's3', student_name: 'Aria Chen', tasks_completed: 4, hints_unlocked: 1, current_grade: 10.0 },
-          { student_id: 's4', student_name: 'Lucas Silva', tasks_completed: 1, hints_unlocked: 5, current_grade: 6.5 },
-        ],
+        insight: null,
+        students: [],
       })
     } finally {
       setLoading(false)
@@ -203,55 +191,61 @@ export function ClassAnalyticsModal({ classId, className, token, tasks, onClose 
               </div>
 
               <div className="divide-y divide-[rgba(238,240,245,0.04)]">
-                {(analyticsData?.students || []).map((student) => (
-                  <div
-                    key={student.student_id}
-                    className="grid grid-cols-12 items-center gap-3 px-4 py-3 hover:bg-[#1a1e28]/40 transition-colors"
-                  >
-                    <div className="col-span-5 flex items-center gap-2">
-                      <span className="h-6 w-6 rounded-full bg-[#1a1e28] text-[10px] font-medium text-[#eef0f5] flex items-center justify-center">
-                        {student.student_name?.charAt(0) || 'S'}
-                      </span>
-                      <span className="text-xs font-medium text-[#eef0f5]">{student.student_name}</span>
-                    </div>
-
-                    <div className="col-span-2 text-center font-mono text-xs text-[#a3a9b8]">
-                      {student.tasks_completed}
-                    </div>
-
-                    <div className="col-span-2 text-center font-mono text-xs text-[#7a8296]">
-                      {student.hints_unlocked}
-                    </div>
-
-                    <div className="col-span-3 text-right">
-                      {student.current_grade !== undefined ? (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setGradingStudent(student)
-                            setGradeInput(String(student.current_grade))
-                            setFeedbackInput('')
-                          }}
-                          className="rounded border border-[rgba(238,240,245,0.08)] bg-[#1a1e28] px-2.5 py-1 text-xs font-mono text-emerald-400 hover:border-[rgba(238,240,245,0.2)]"
-                        >
-                          {student.current_grade} / 10
-                        </button>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setGradingStudent(student)
-                            setGradeInput('10')
-                            setFeedbackInput('')
-                          }}
-                          className="btn-primary rounded-lg px-2.5 py-1 text-xs"
-                        >
-                          Grade
-                        </button>
-                      )}
-                    </div>
+                {(!analyticsData?.students || analyticsData.students.length === 0) ? (
+                  <div className="p-8 text-center text-xs text-[#7a8296]">
+                    No student activity or enrollments recorded in this class yet.
                   </div>
-                ))}
+                ) : (
+                  analyticsData.students.map((student) => (
+                    <div
+                      key={student.student_id}
+                      className="grid grid-cols-12 items-center gap-3 px-4 py-3 hover:bg-[#1a1e28]/40 transition-colors"
+                    >
+                      <div className="col-span-5 flex items-center gap-2">
+                        <span className="h-6 w-6 rounded-full bg-[#1a1e28] text-[10px] font-medium text-[#eef0f5] flex items-center justify-center">
+                          {student.student_name?.charAt(0) || 'S'}
+                        </span>
+                        <span className="text-xs font-medium text-[#eef0f5]">{student.student_name}</span>
+                      </div>
+
+                      <div className="col-span-2 text-center font-mono text-xs text-[#a3a9b8]">
+                        {student.tasks_completed}
+                      </div>
+
+                      <div className="col-span-2 text-center font-mono text-xs text-[#7a8296]">
+                        {student.hints_unlocked}
+                      </div>
+
+                      <div className="col-span-3 text-right">
+                        {student.current_grade !== undefined ? (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setGradingStudent(student)
+                              setGradeInput(String(student.current_grade))
+                              setFeedbackInput('')
+                            }}
+                            className="rounded border border-[rgba(238,240,245,0.08)] bg-[#1a1e28] px-2.5 py-1 text-xs font-mono text-emerald-400 hover:border-[rgba(238,240,245,0.2)]"
+                          >
+                            {student.current_grade} / 10
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setGradingStudent(student)
+                              setGradeInput('10')
+                              setFeedbackInput('')
+                            }}
+                            className="btn-primary rounded-lg px-2.5 py-1 text-xs"
+                          >
+                            Grade
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  ))
+                )}
               </div>
             </div>
           </div>
