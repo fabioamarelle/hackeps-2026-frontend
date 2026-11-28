@@ -385,15 +385,6 @@ export function GraphEditor({ task, token, onBack, onSolved }) {
 
     const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(task?.id || '')
     if (!isUuid) {
-      if (agentReasoningState?.suggestedQuestion) {
-        setPendingQuestion(agentReasoningState.suggestedQuestion)
-        setTutorMessages((prev) => [
-          ...prev,
-          { role: 'ai', type: 'question', content: agentReasoningState.suggestedQuestion, timestamp: new Date().toISOString() },
-        ])
-        setTutorLoading(false)
-        return
-      }
       setTutorError('Save this task to a classroom first to enable AI tutoring')
       setTutorLoading(false)
       return
@@ -410,15 +401,7 @@ export function GraphEditor({ task, token, onBack, onSolved }) {
         { role: 'ai', type: 'question', content: res.question, timestamp: new Date().toISOString() },
       ])
     } catch (err) {
-      if (agentReasoningState?.suggestedQuestion) {
-        setPendingQuestion(agentReasoningState.suggestedQuestion)
-        setTutorMessages((prev) => [
-          ...prev,
-          { role: 'ai', type: 'question', content: agentReasoningState.suggestedQuestion, timestamp: new Date().toISOString() },
-        ])
-      } else {
-        setTutorError(err.message || 'Could not connect to tutor')
-      }
+      setTutorError(err.message || 'Could not connect to tutor')
     } finally {
       setTutorLoading(false)
     }
@@ -448,17 +431,7 @@ export function GraphEditor({ task, token, onBack, onSolved }) {
       setPendingQuestion(null)
       setStudentAnswer('')
     } catch (err) {
-      const adaptiveHint = agentReasoningState?.scaffoldingLevel >= 2
-        ? `Notice that the loop connector needs to flow into your operation block so the counter updates on each pass.`
-        : `Trace through test case #1 in the memory inspector step-by-step to inspect when the value changes.`
-
-      setTutorMessages((prev) => [
-        ...prev,
-        { role: 'student', type: 'answer', content: studentAnswer, timestamp: new Date().toISOString() },
-        { role: 'ai', type: 'hint', content: adaptiveHint, timestamp: new Date().toISOString() },
-      ])
-      setPendingQuestion(null)
-      setStudentAnswer('')
+      setTutorError(err.message || 'Failed to unlock hint from tutor')
     } finally {
       setTutorLoading(false)
     }

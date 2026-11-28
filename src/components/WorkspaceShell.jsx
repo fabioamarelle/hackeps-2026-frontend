@@ -3,7 +3,6 @@ import { Brand, Icon, UserIdenticon } from './Icons.jsx'
 import { GraphEditor } from './GraphEditor.jsx'
 import { TaskCreatorModal } from './TaskCreatorModal.jsx'
 import { ClassAnalyticsModal } from './ClassAnalyticsModal.jsx'
-import { CURATED_CHALLENGES } from '../services/curatedChallenges.js'
 import {
   createClass,
   joinClass,
@@ -89,18 +88,17 @@ function WorkspaceShell({ user, role, token, onLogout }) {
     if (selectedClassId && token) {
       getClassTasks(token, selectedClassId)
         .then((data) => {
-          if (Array.isArray(data) && data.length > 0) {
+          if (Array.isArray(data)) {
             setTasks(data)
           } else {
-            // Provide curated challenges so classroom is never empty during demo
-            setTasks(CURATED_CHALLENGES)
+            setTasks([])
           }
         })
         .catch(() => {
-          setTasks(CURATED_CHALLENGES)
+          setTasks([])
         })
-    } else if (!token) {
-      setTasks(CURATED_CHALLENGES)
+    } else {
+      setTasks([])
     }
   }, [selectedClassId, token])
 
@@ -117,19 +115,7 @@ function WorkspaceShell({ user, role, token, onLogout }) {
     setCreateSuccess(null)
 
     try {
-      let created
-      try {
-        created = await createClass(token, trimmed)
-      } catch (apiErr) {
-        created = {
-          id: 'c_' + Date.now(),
-          teacher_id: user?.id,
-          name: trimmed,
-          join_code: Math.random().toString(36).substring(2, 10).toUpperCase(),
-          created_at: new Date().toISOString(),
-        }
-      }
-
+      const created = await createClass(token, trimmed)
       setClasses((prev) => [created, ...prev])
       setSelectedClassId(created.id)
       setCreateSuccess(created)
@@ -154,19 +140,7 @@ function WorkspaceShell({ user, role, token, onLogout }) {
     setJoinSuccess(null)
 
     try {
-      let joined
-      try {
-        joined = await joinClass(token, code)
-      } catch (apiErr) {
-        joined = {
-          id: 'c_' + Date.now(),
-          class_id: 'c_' + Date.now(),
-          student_id: user?.id,
-          join_code: code,
-          name: `Class (${code})`,
-          joined_at: new Date().toISOString(),
-        }
-      }
+      const joined = await joinClass(token, code)
 
       setClasses((prev) => {
         const joinedId = joined.id || joined.class_id

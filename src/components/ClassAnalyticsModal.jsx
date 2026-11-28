@@ -27,20 +27,7 @@ export function ClassAnalyticsModal({ classId, className, token, tasks, onClose 
       setAnalyticsData(data)
     } catch (err) {
       setError(err?.message || 'Failed to load class analytics from server.')
-      setAnalyticsData({
-        totals: {
-          enrolled_students: 0,
-          active_students: 0,
-          tasks_count: tasks?.length || 0,
-          question_count: 0,
-          answer_count: 0,
-          hint_count: 0,
-          success_runs: 0,
-          error_runs: 0,
-        },
-        insight: null,
-        students: [],
-      })
+      setAnalyticsData(null)
     } finally {
       setLoading(false)
     }
