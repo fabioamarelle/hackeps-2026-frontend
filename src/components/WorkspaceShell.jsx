@@ -15,10 +15,8 @@ function WorkspaceShell({ user, role, token, onLogout }) {
   const isTeacher = role === 'teacher'
   const displayName = user?.full_name || user?.email || 'User'
 
-  // User Dropdown State
   const [userDropdownOpen, setUserDropdownOpen] = useState(false)
 
-  // Classes state
   const storageKey = `nudge_classes_${user?.id || user?.email || 'guest'}`
   const [classes, setClasses] = useState(() => {
     try {
@@ -29,36 +27,30 @@ function WorkspaceShell({ user, role, token, onLogout }) {
     }
   })
 
-  // Selected class & task for graph compiler view
   const [selectedClassId, setSelectedClassId] = useState(null)
   const [tasks, setTasks] = useState([])
   const [activeTaskForEditor, setActiveTaskForEditor] = useState(null)
   const [isTaskCreatorOpen, setIsTaskCreatorOpen] = useState(false)
 
-  // Teacher: Modal for Appointing Co-Admin
-  const [appointModalClass, setAppointModalClass] = useState(null) // class object when open
+  const [appointModalClass, setAppointModalClass] = useState(null)
   const [adminEmail, setAdminEmail] = useState('')
   const [addingAdmin, setAddingAdmin] = useState(false)
   const [adminError, setAdminError] = useState('')
   const [adminSuccess, setAdminSuccess] = useState('')
 
-  // Teacher: Create class form
   const [newClassName, setNewClassName] = useState('')
   const [creatingClass, setCreatingClass] = useState(false)
   const [createError, setCreateError] = useState('')
   const [createSuccess, setCreateSuccess] = useState(null)
 
-  // Student: Join class input
   const [joinCode, setJoinCode] = useState('')
   const [joiningClass, setJoiningClass] = useState(false)
   const [joinError, setJoinError] = useState('')
   const [joinSuccess, setJoinSuccess] = useState(null)
 
-  // Student LeetCode-style filter
   const [searchQuery, setSearchQuery] = useState('')
   const [selectedConcept, setSelectedConcept] = useState('all')
 
-  // Fetch real classes from backend on mount
   useEffect(() => {
     if (token) {
       const fetchClasses = isTeacher ? getManagedClasses(token) : getEnrolledClasses(token)
@@ -69,7 +61,6 @@ function WorkspaceShell({ user, role, token, onLogout }) {
             try {
               localStorage.setItem(storageKey, JSON.stringify(data))
             } catch {}
-            // Auto-select first class if none selected
             if (!selectedClassId && data.length > 0) {
               const firstId = data[0].id || data[0].class_id
               setSelectedClassId(firstId)
@@ -80,7 +71,6 @@ function WorkspaceShell({ user, role, token, onLogout }) {
     }
   }, [token, isTeacher, storageKey])
 
-  // Fetch tasks when a class is selected
   useEffect(() => {
     if (selectedClassId && token) {
       getClassTasks(token, selectedClassId)
@@ -97,7 +87,7 @@ function WorkspaceShell({ user, role, token, onLogout }) {
     e.preventDefault()
     const trimmed = newClassName.trim()
     if (!trimmed || trimmed.length > 150) {
-      setCreateError('Class name must be between 1 and 150 characters.')
+      setCreateError('Class name must be between 1 and 150 characters')
       return
     }
 
@@ -124,7 +114,7 @@ function WorkspaceShell({ user, role, token, onLogout }) {
       setCreateSuccess(created)
       setNewClassName('')
     } catch (err) {
-      setCreateError(err.message || 'Failed to create class.')
+      setCreateError(err.message || 'Failed to create class')
     } finally {
       setCreatingClass(false)
     }
@@ -134,7 +124,7 @@ function WorkspaceShell({ user, role, token, onLogout }) {
     e.preventDefault()
     const code = joinCode.trim().toUpperCase()
     if (!code) {
-      setJoinError('Please enter an 8-character class code.')
+      setJoinError('Enter an 8-character class code')
       return
     }
 
@@ -166,10 +156,10 @@ function WorkspaceShell({ user, role, token, onLogout }) {
       })
 
       setSelectedClassId(joined.id || joined.class_id)
-      setJoinSuccess(`Enrolled in class successfully!`)
+      setJoinSuccess(`Enrolled in ${joined.name || 'class'}`)
       setJoinCode('')
     } catch (err) {
-      setJoinError(err.message || 'Failed to join class. Verify the code.')
+      setJoinError(err.message || 'Failed to join class. Verify the code')
     } finally {
       setJoiningClass(false)
     }
@@ -191,18 +181,16 @@ function WorkspaceShell({ user, role, token, onLogout }) {
       setTimeout(() => {
         setAppointModalClass(null)
         setAdminSuccess('')
-      }, 1500)
+      }, 1200)
     } catch (err) {
-      setAdminError(err.message || 'Could not appoint admin. Ensure the email is a registered teacher.')
+      setAdminError(err.message || 'Could not appoint admin')
     } finally {
       setAddingAdmin(false)
     }
   }
 
-  // Active class object
   const activeClass = classes.find((c) => (c.id || c.class_id) === selectedClassId)
 
-  // Filter tasks LeetCode style
   const filteredTasks = tasks.filter((t) => {
     const matchesSearch =
       !searchQuery ||
@@ -212,10 +200,8 @@ function WorkspaceShell({ user, role, token, onLogout }) {
     return matchesSearch && matchesConcept
   })
 
-  // Distinct concepts present in current tasks
   const availableConcepts = Array.from(new Set(tasks.map((t) => t.concept_tag).filter(Boolean)))
 
-  // If in Graph Editor view, render the visual compiler directly
   if (activeTaskForEditor) {
     return (
       <GraphEditor
@@ -227,37 +213,34 @@ function WorkspaceShell({ user, role, token, onLogout }) {
   }
 
   return (
-    <div className="relative min-h-screen bg-[#090a0f] text-[#ededed]">
+    <div className="relative min-h-screen bg-[#0b0d14] text-[#eef0f5]">
       <div className="pointer-events-none absolute inset-0 bg-subtle-grid opacity-50" />
 
-      {/* Top Header with User Identicon & Dropdown */}
-      <header className="sticky top-0 z-30 border-b border-[rgba(237,237,237,0.06)] bg-[#090a0f]/90 backdrop-blur-md">
-        <div className="mx-auto flex h-14 max-w-7xl items-center justify-between px-6 sm:px-8">
+      {/* Header */}
+      <header className="sticky top-0 z-30 border-b border-[rgba(238,240,245,0.08)] bg-[#0b0d14]/90 backdrop-blur-md">
+        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-6">
           <Brand />
 
-          {/* User Profile Avatar with Dropdown */}
+          {/* User Profile Dropdown */}
           <div className="relative">
             <button
               type="button"
               onClick={() => setUserDropdownOpen(!userDropdownOpen)}
-              className="flex items-center gap-2.5 rounded-full border border-[rgba(237,237,237,0.08)] bg-[#10121a] p-1 pr-3 hover:border-[rgba(237,237,237,0.2)] transition-colors"
+              className="flex items-center gap-2 rounded-full border border-[rgba(238,240,245,0.08)] bg-[#11141c] p-1 pr-3 hover:border-[rgba(238,240,245,0.18)]"
             >
-              <UserIdenticon seed={user?.email || displayName} size={28} />
-              <span className="text-xs font-medium text-[#ededed] max-w-[120px] truncate hidden sm:inline">
+              <UserIdenticon seed={user?.email || displayName} size={24} />
+              <span className="text-xs font-medium text-[#eef0f5] max-w-[120px] truncate hidden sm:inline">
                 {displayName}
               </span>
-              <Icon name="chevronDown" className="h-3 w-3 text-[#85858b]" />
+              <Icon name="chevronDown" className="h-3 w-3 text-[#7a8296]" />
             </button>
 
-            {/* Profile Dropdown */}
             {userDropdownOpen && (
-              <div className="absolute right-0 mt-2 w-56 rounded-xl border border-[rgba(237,237,237,0.1)] bg-[#0e1017] p-2 shadow-2xl z-50">
-                <div className="px-3 py-2 border-b border-[rgba(237,237,237,0.06)]">
-                  <p className="text-xs font-medium text-[#ededed]">{displayName}</p>
-                  <p className="font-mono text-[10px] text-[#85858b] truncate">{user?.email}</p>
-                  <span className="mt-1.5 inline-block rounded bg-[#141722] px-2 py-0.5 font-mono text-[9px] uppercase tracking-wider text-[#a1a1a6]">
-                    {role}
-                  </span>
+              <div className="absolute right-0 mt-2 w-56 rounded-xl border border-[rgba(238,240,245,0.1)] bg-[#11141c] p-2 shadow-xl z-50">
+                <div className="px-3 py-2 border-b border-[rgba(238,240,245,0.08)]">
+                  <p className="text-xs font-medium text-[#eef0f5]">{displayName}</p>
+                  <p className="font-mono text-[11px] text-[#7a8296] truncate">{user?.email}</p>
+                  <p className="mt-1 text-[11px] text-[#a3a9b8] capitalize">{role}</p>
                 </div>
                 <button
                   type="button"
@@ -265,7 +248,7 @@ function WorkspaceShell({ user, role, token, onLogout }) {
                     setUserDropdownOpen(false)
                     onLogout()
                   }}
-                  className="mt-1 flex w-full items-center gap-2 rounded-lg px-3 py-2 text-xs text-[#fda4af] hover:bg-rose-950/20 transition-colors"
+                  className="mt-1 flex w-full items-center gap-2 rounded-lg px-3 py-1.5 text-xs text-[#fda4af] hover:bg-[#1a1e28]"
                 >
                   <Icon name="logout" className="h-3.5 w-3.5" />
                   <span>Sign out</span>
@@ -277,38 +260,36 @@ function WorkspaceShell({ user, role, token, onLogout }) {
       </header>
 
       {/* Main Container */}
-      <main className="relative mx-auto max-w-7xl px-6 py-8 sm:px-8">
-        {/* STUDENT LEETCODE-STYLE EXPERIENCE */}
+      <main className="relative mx-auto max-w-6xl px-6 py-8">
         {!isTeacher ? (
           <div>
-            {/* Top Bar: Enrollment Bar & Class Tabs */}
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-[rgba(237,237,237,0.06)] pb-6">
+            {/* Header row */}
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-[rgba(238,240,245,0.08)] pb-6">
               <div>
-                <h1 className="text-xl font-medium tracking-tight text-[#ededed]">
-                  Programming Challenges
+                <h1 className="text-lg font-medium tracking-tight text-[#eef0f5]">
+                  Problem set
                 </h1>
-                <p className="mt-1 text-xs text-[#85858b]">
-                  Visual pseudocode tasks and algorithmic problems assigned by your courses.
+                <p className="mt-1 text-xs text-[#7a8296]">
+                  Visual pseudocode tasks and algorithmic challenges assigned in your classes.
                 </p>
               </div>
 
-              {/* Join Class Quick Input */}
               <form onSubmit={handleJoinClass} className="flex items-center gap-2">
                 <input
                   type="text"
                   maxLength={10}
                   value={joinCode}
                   onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
-                  placeholder="Enter 8-char code"
+                  placeholder="8-character code"
                   disabled={joiningClass}
-                  className="input-field w-36 rounded-lg px-3 py-1.5 font-mono text-xs text-[#ededed]"
+                  className="input-field w-36 rounded-lg px-3 py-1.5 font-mono text-xs text-[#eef0f5]"
                 />
                 <button
                   type="submit"
                   disabled={joiningClass || !joinCode.trim()}
-                  className="btn-primary rounded-lg px-3.5 py-1.5 text-xs font-medium disabled:opacity-50"
+                  className="btn-primary rounded-lg px-3.5 py-1.5 text-xs disabled:opacity-50"
                 >
-                  {joiningClass ? 'Joining...' : 'Join Class'}
+                  {joiningClass ? 'Joining...' : 'Join class'}
                 </button>
               </form>
             </div>
@@ -324,11 +305,11 @@ function WorkspaceShell({ user, role, token, onLogout }) {
               </div>
             )}
 
-            {/* Enrolled Courses Filter Pill Row */}
+            {/* Course Tabs */}
             <div className="mt-6 flex items-center gap-2 overflow-x-auto pb-2">
-              <span className="font-mono text-[11px] text-[#85858b] mr-1 shrink-0">Class:</span>
+              <span className="text-xs text-[#7a8296] mr-1 shrink-0">Class:</span>
               {classes.length === 0 ? (
-                <span className="text-xs text-[#85858b]">Not enrolled in any class yet. Enter a code above to start.</span>
+                <span className="text-xs text-[#7a8296]">No enrolled classes. Enter an 8-character code above.</span>
               ) : (
                 classes.map((c) => {
                   const cId = c.id || c.class_id
@@ -340,8 +321,8 @@ function WorkspaceShell({ user, role, token, onLogout }) {
                       onClick={() => setSelectedClassId(cId)}
                       className={`rounded-lg px-3 py-1.5 text-xs transition-colors shrink-0 ${
                         isSelected
-                          ? 'border border-[#ededed] bg-[#141722] text-[#ededed] font-medium'
-                          : 'border border-[rgba(237,237,237,0.08)] bg-[#0e1017] text-[#85858b] hover:text-[#ededed]'
+                          ? 'border border-[#eef0f5] bg-[#1a1e28] text-[#eef0f5] font-medium'
+                          : 'border border-[rgba(238,240,245,0.08)] bg-[#11141c] text-[#7a8296] hover:text-[#eef0f5]'
                       }`}
                     >
                       {c.name || `Class ${c.join_code || ''}`}
@@ -351,26 +332,25 @@ function WorkspaceShell({ user, role, token, onLogout }) {
               )}
             </div>
 
-            {/* LeetCode Problem Table UX */}
+            {/* Problem Table */}
             <div className="mt-6">
-              {/* Filter controls */}
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
                 <div className="flex items-center gap-2">
                   <input
                     type="text"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Search problem title or description..."
-                    className="input-field w-64 rounded-lg px-3 py-1.5 text-xs text-[#ededed]"
+                    placeholder="Filter problems..."
+                    className="input-field w-60 rounded-lg px-3 py-1.5 text-xs text-[#eef0f5]"
                   />
 
                   {availableConcepts.length > 0 && (
                     <select
                       value={selectedConcept}
                       onChange={(e) => setSelectedConcept(e.target.value)}
-                      className="input-field rounded-lg px-2.5 py-1.5 text-xs text-[#a1a1a6]"
+                      className="input-field rounded-lg px-2.5 py-1.5 text-xs text-[#a3a9b8]"
                     >
-                      <option value="all">All Topics</option>
+                      <option value="all">All topics</option>
                       {availableConcepts.map((con) => (
                         <option key={con} value={con}>
                           {con}
@@ -380,68 +360,62 @@ function WorkspaceShell({ user, role, token, onLogout }) {
                   )}
                 </div>
 
-                <span className="font-mono text-xs text-[#85858b]">
-                  {filteredTasks.length} {filteredTasks.length === 1 ? 'problem' : 'problems'}
+                <span className="font-mono text-xs text-[#7a8296]">
+                  {filteredTasks.length} {filteredTasks.length === 1 ? 'task' : 'tasks'}
                 </span>
               </div>
 
-              {/* Table / List */}
-              <div className="surface-card rounded-xl overflow-hidden border border-[rgba(237,237,237,0.08)]">
-                {/* Table Header */}
-                <div className="grid grid-cols-12 gap-4 border-b border-[rgba(237,237,237,0.06)] bg-[#0c0e14] px-5 py-3 text-[11px] font-mono text-[#85858b] uppercase tracking-wider">
+              <div className="surface-card rounded-xl overflow-hidden">
+                <div className="grid grid-cols-12 gap-4 border-b border-[rgba(238,240,245,0.08)] bg-[#07080d] px-5 py-2.5 text-xs text-[#7a8296]">
                   <div className="col-span-6 sm:col-span-5">Title</div>
-                  <div className="col-span-3 sm:col-span-3">Concept / Topic</div>
-                  <div className="hidden sm:block sm:col-span-2">Test Cases</div>
+                  <div className="col-span-3 sm:col-span-3">Topic</div>
+                  <div className="hidden sm:block sm:col-span-2">Tests</div>
                   <div className="col-span-3 sm:col-span-2 text-right">Action</div>
                 </div>
 
                 {filteredTasks.length === 0 ? (
-                  <div className="p-12 text-center text-xs text-[#85858b]">
+                  <div className="p-10 text-center text-xs text-[#7a8296]">
                     {selectedClassId
-                      ? 'No tasks assigned in this class yet. Check back soon or ask your instructor!'
-                      : 'Enroll in a course above to view your problem set.'}
+                      ? 'No tasks assigned in this class yet.'
+                      : 'Enroll in a course to view problems.'}
                   </div>
                 ) : (
-                  <div className="divide-y divide-[rgba(237,237,237,0.04)]">
+                  <div className="divide-y divide-[rgba(238,240,245,0.04)]">
                     {filteredTasks.map((t) => (
                       <div
                         key={t.id}
-                        className="grid grid-cols-12 items-center gap-4 px-5 py-3.5 hover:bg-[#12151f] transition-colors"
+                        className="grid grid-cols-12 items-center gap-4 px-5 py-3 hover:bg-[#1a1e28]/50 transition-colors"
                       >
-                        {/* Title & Desc */}
                         <div className="col-span-6 sm:col-span-5">
                           <button
                             type="button"
                             onClick={() => setActiveTaskForEditor(t)}
-                            className="text-left text-xs font-medium text-[#ededed] hover:underline"
+                            className="text-left text-xs font-medium text-[#eef0f5] hover:underline"
                           >
                             {t.title}
                           </button>
                           {t.description && (
-                            <p className="mt-0.5 text-[11px] text-[#85858b] line-clamp-1">
+                            <p className="mt-0.5 text-[11px] text-[#7a8296] line-clamp-1">
                               {t.description}
                             </p>
                           )}
                         </div>
 
-                        {/* Tag */}
                         <div className="col-span-3 sm:col-span-3">
-                          <span className="rounded bg-[#141722] px-2 py-0.5 font-mono text-[10px] text-[#38bdf8]">
+                          <span className="text-xs text-[#a3a9b8]">
                             {t.concept_tag || 'algorithms'}
                           </span>
                         </div>
 
-                        {/* Test count */}
-                        <div className="hidden sm:block sm:col-span-2 font-mono text-xs text-[#85858b]">
+                        <div className="hidden sm:block sm:col-span-2 font-mono text-xs text-[#7a8296]">
                           {t.test_cases?.length || 3} tests
                         </div>
 
-                        {/* Action */}
                         <div className="col-span-3 sm:col-span-2 text-right">
                           <button
                             type="button"
                             onClick={() => setActiveTaskForEditor(t)}
-                            className="btn-primary rounded-lg px-3 py-1 text-xs font-medium"
+                            className="btn-primary rounded-lg px-3 py-1 text-xs"
                           >
                             Solve &rarr;
                           </button>
@@ -454,14 +428,13 @@ function WorkspaceShell({ user, role, token, onLogout }) {
             </div>
           </div>
         ) : (
-          /* TEACHER CLASSROOM MANAGEMENT EXPERIENCE */
           <div>
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[rgba(237,237,237,0.06)] pb-6">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[rgba(238,240,245,0.08)] pb-6">
               <div>
-                <h1 className="text-xl font-medium tracking-tight text-[#ededed]">
-                  Classroom Management
+                <h1 className="text-lg font-medium tracking-tight text-[#eef0f5]">
+                  Classroom management
                 </h1>
-                <p className="mt-1 text-xs text-[#85858b]">
+                <p className="mt-1 text-xs text-[#7a8296]">
                   Create classes, assign visual graph challenges, and appoint teacher co-administrators.
                 </p>
               </div>
@@ -470,36 +443,36 @@ function WorkspaceShell({ user, role, token, onLogout }) {
                 <button
                   type="button"
                   onClick={() => setIsTaskCreatorOpen(true)}
-                  className="btn-primary rounded-lg px-4 py-2 text-xs font-medium"
+                  className="btn-primary rounded-lg px-3.5 py-1.5 text-xs"
                 >
-                  + Create Task
+                  + Create task
                 </button>
               )}
             </div>
 
-            {/* Create Class Card (Full width, distinct) */}
-            <div className="mt-6 surface-card rounded-2xl p-6">
-              <h2 className="text-sm font-medium text-[#ededed]">Create a New Class</h2>
-              <p className="mt-1 text-xs text-[#85858b]">
-                An 8-character join code will be generated to share with your students.
+            {/* Create Class */}
+            <div className="mt-6 surface-card rounded-xl p-5">
+              <h2 className="text-sm font-medium text-[#eef0f5]">Create a class</h2>
+              <p className="mt-1 text-xs text-[#7a8296]">
+                An 8-character join code will be generated to share with students.
               </p>
 
-              <form onSubmit={handleCreateClass} className="mt-4 flex flex-col sm:flex-row gap-3 max-w-xl">
+              <form onSubmit={handleCreateClass} className="mt-4 flex flex-col sm:flex-row gap-3 max-w-lg">
                 <input
                   type="text"
                   maxLength={150}
                   value={newClassName}
                   onChange={(e) => setNewClassName(e.target.value)}
-                  placeholder="e.g. CS101: Introduction to Algorithms"
+                  placeholder="Class title"
                   disabled={creatingClass}
-                  className="input-field flex-1 rounded-lg px-3.5 py-2 text-xs text-[#ededed]"
+                  className="input-field flex-1 rounded-lg px-3.5 py-2 text-xs text-[#eef0f5]"
                 />
                 <button
                   type="submit"
                   disabled={creatingClass || !newClassName.trim()}
-                  className="btn-primary rounded-lg px-4 py-2 text-xs font-medium shrink-0 disabled:opacity-50"
+                  className="btn-primary rounded-lg px-4 py-2 text-xs shrink-0 disabled:opacity-50"
                 >
-                  {creatingClass ? 'Creating...' : 'Create Class'}
+                  {creatingClass ? 'Creating...' : 'Create class'}
                 </button>
               </form>
 
@@ -510,22 +483,21 @@ function WorkspaceShell({ user, role, token, onLogout }) {
               )}
               {createSuccess && (
                 <div className="mt-3 rounded-lg border border-emerald-500/20 bg-emerald-950/20 p-2.5 text-xs text-emerald-300">
-                  Class <span className="font-semibold text-white">{createSuccess.name}</span> created! Join code:{' '}
-                  <span className="font-mono font-bold text-white">{createSuccess.join_code}</span>
+                  Class {createSuccess.name} created. Join code: {createSuccess.join_code}
                 </div>
               )}
             </div>
 
-            {/* Classes You Manage with Appoint Admin Button on each card */}
-            <section className="mt-10">
-              <div className="flex items-center justify-between border-b border-[rgba(237,237,237,0.06)] pb-3">
-                <h2 className="text-sm font-medium text-[#ededed]">Classes You Manage</h2>
-                <span className="font-mono text-xs text-[#85858b]">{classes.length} classes</span>
+            {/* Classes You Manage */}
+            <section className="mt-8">
+              <div className="flex items-center justify-between border-b border-[rgba(238,240,245,0.08)] pb-3">
+                <h2 className="text-sm font-medium text-[#eef0f5]">Classes you manage</h2>
+                <span className="font-mono text-xs text-[#7a8296]">{classes.length} classes</span>
               </div>
 
               {classes.length === 0 ? (
-                <div className="surface-card mt-4 rounded-xl p-8 text-center text-xs text-[#85858b]">
-                  No classes created yet. Use the form above to launch your first class.
+                <div className="surface-card mt-4 rounded-xl p-8 text-center text-xs text-[#7a8296]">
+                  No classes yet. Use the form above to create your first class.
                 </div>
               ) : (
                 <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -537,29 +509,28 @@ function WorkspaceShell({ user, role, token, onLogout }) {
                       <div
                         key={cId}
                         onClick={() => setSelectedClassId(cId)}
-                        className={`surface-card rounded-xl p-5 cursor-pointer transition-all flex flex-col justify-between ${
-                          isSelected ? 'border-[rgba(237,237,237,0.4)] bg-[#141722]' : ''
+                        className={`surface-card rounded-xl p-4 cursor-pointer transition-colors flex flex-col justify-between ${
+                          isSelected ? 'border-[rgba(238,240,245,0.3)] bg-[#1a1e28]' : ''
                         }`}
                       >
                         <div>
                           <div className="flex items-center justify-between">
-                            <h3 className="text-sm font-medium text-[#ededed]">{cls.name || 'Active Class'}</h3>
+                            <h3 className="text-xs font-medium text-[#eef0f5]">{cls.name || 'Class'}</h3>
                             {isSelected && (
-                              <span className="font-mono text-[9px] text-emerald-400">ACTIVE</span>
+                              <span className="text-[11px] text-[#a3a9b8]">Active</span>
                             )}
                           </div>
 
-                          <div className="mt-4 flex items-center justify-between border-t border-[rgba(237,237,237,0.06)] pt-3">
-                            <span className="text-xs text-[#85858b]">Join Code:</span>
-                            <span className="font-mono text-xs font-semibold text-[#ededed] bg-[#0b0c13] px-2 py-0.5 rounded border border-[rgba(237,237,237,0.08)]">
+                          <div className="mt-4 flex items-center justify-between border-t border-[rgba(238,240,245,0.08)] pt-2.5 text-xs">
+                            <span className="text-[#7a8296]">Join code:</span>
+                            <span className="font-mono font-medium text-[#eef0f5]">
                               {cls.join_code || '---'}
                             </span>
                           </div>
                         </div>
 
-                        {/* Co-admin button attached cleanly to the card */}
-                        <div className="mt-4 pt-3 border-t border-[rgba(237,237,237,0.06)] flex items-center justify-between">
-                          <span className="text-[11px] text-[#85858b]">Manage Roles</span>
+                        <div className="mt-4 pt-2.5 border-t border-[rgba(238,240,245,0.08)] flex items-center justify-between">
+                          <span className="text-[11px] text-[#7a8296]">Roles</span>
                           <button
                             type="button"
                             onClick={(e) => {
@@ -568,9 +539,9 @@ function WorkspaceShell({ user, role, token, onLogout }) {
                               setAdminError('')
                               setAdminSuccess('')
                             }}
-                            className="rounded border border-[rgba(237,237,237,0.08)] bg-[#0e1017] px-2 py-1 text-[11px] text-[#a1a1a6] hover:text-[#ededed] hover:border-[rgba(237,237,237,0.2)]"
+                            className="rounded border border-[rgba(238,240,245,0.08)] bg-[#11141c] px-2 py-1 text-[11px] text-[#a3a9b8] hover:text-[#eef0f5]"
                           >
-                            + Add Co-Admin
+                            + Co-admin
                           </button>
                         </div>
                       </div>
@@ -580,58 +551,58 @@ function WorkspaceShell({ user, role, token, onLogout }) {
               )}
             </section>
 
-            {/* Tasks of the selected class */}
+            {/* Tasks of Selected Class */}
             {selectedClassId && (
-              <section className="mt-10 border-t border-[rgba(237,237,237,0.06)] pt-8">
+              <section className="mt-8 border-t border-[rgba(238,240,245,0.08)] pt-6">
                 <div className="flex items-center justify-between">
                   <div>
-                    <h2 className="text-sm font-medium text-[#ededed]">
-                      Tasks for {activeClass?.name || 'Selected Class'}
+                    <h2 className="text-sm font-medium text-[#eef0f5]">
+                      Tasks in {activeClass?.name || 'Class'}
                     </h2>
-                    <p className="text-xs text-[#85858b] mt-0.5">Assigned visual graph problems</p>
+                    <p className="text-xs text-[#7a8296] mt-0.5">Assigned problems</p>
                   </div>
                   <button
                     type="button"
                     onClick={() => setIsTaskCreatorOpen(true)}
-                    className="btn-primary rounded-lg px-3.5 py-1.5 text-xs font-medium"
+                    className="btn-primary rounded-lg px-3 py-1 text-xs"
                   >
-                    + Create Task
+                    + Add task
                   </button>
                 </div>
 
                 <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
                   {tasks.length === 0 ? (
-                    <div className="surface-card col-span-2 rounded-xl p-8 text-center text-xs text-[#85858b]">
-                      No tasks yet. Click &quot;+ Create Task&quot; above to create one manually or with AI.
+                    <div className="surface-card col-span-2 rounded-xl p-8 text-center text-xs text-[#7a8296]">
+                      No tasks assigned yet.
                     </div>
                   ) : (
                     tasks.map((task) => (
                       <div
                         key={task.id}
-                        className="surface-card rounded-xl p-5 flex flex-col justify-between"
+                        className="surface-card rounded-xl p-4 flex flex-col justify-between"
                       >
                         <div>
                           <div className="flex items-center justify-between">
-                            <h3 className="text-sm font-medium text-[#ededed]">{task.title}</h3>
+                            <h3 className="text-xs font-medium text-[#eef0f5]">{task.title}</h3>
                             {task.concept_tag && (
-                              <span className="font-mono text-[9px] text-[#38bdf8] uppercase bg-[#141722] px-2 py-0.5 rounded">
+                              <span className="text-[11px] text-[#7a8296]">
                                 {task.concept_tag}
                               </span>
                             )}
                           </div>
-                          <p className="mt-2 text-xs text-[#a1a1a6] line-clamp-2 leading-relaxed">
+                          <p className="mt-2 text-xs text-[#a3a9b8] line-clamp-2 leading-relaxed">
                             {task.description || task.theory}
                           </p>
                         </div>
 
-                        <div className="mt-4 pt-3 border-t border-[rgba(237,237,237,0.06)] flex items-center justify-between">
-                          <span className="text-[11px] text-[#85858b]">{task.test_cases?.length || 3} tests</span>
+                        <div className="mt-4 pt-2.5 border-t border-[rgba(238,240,245,0.08)] flex items-center justify-between">
+                          <span className="text-[11px] text-[#7a8296]">{task.test_cases?.length || 3} tests</span>
                           <button
                             type="button"
                             onClick={() => setActiveTaskForEditor(task)}
-                            className="btn-primary rounded-lg px-3 py-1 text-xs font-medium"
+                            className="btn-primary rounded-lg px-2.5 py-1 text-xs"
                           >
-                            Open Editor &rarr;
+                            Open editor &rarr;
                           </button>
                         </div>
                       </div>
@@ -643,26 +614,26 @@ function WorkspaceShell({ user, role, token, onLogout }) {
 
             {/* Appoint Co-Admin Modal */}
             {appointModalClass && (
-              <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
-                <div className="surface-card w-full max-w-md rounded-2xl border border-[rgba(237,237,237,0.12)] p-6 shadow-2xl">
-                  <div className="flex items-center justify-between border-b border-[rgba(237,237,237,0.06)] pb-3">
-                    <h3 className="text-sm font-medium text-[#ededed]">Appoint Teacher Co-Admin</h3>
+              <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
+                <div className="surface-card w-full max-w-sm rounded-xl p-5 shadow-xl">
+                  <div className="flex items-center justify-between border-b border-[rgba(238,240,245,0.08)] pb-2.5">
+                    <h3 className="text-xs font-medium text-[#eef0f5]">Appoint teacher co-admin</h3>
                     <button
                       type="button"
                       onClick={() => setAppointModalClass(null)}
-                      className="text-xs text-[#85858b] hover:text-white"
+                      className="text-xs text-[#7a8296] hover:text-[#eef0f5]"
                     >
                       &times;
                     </button>
                   </div>
 
-                  <p className="mt-3 text-xs text-[#a1a1a6]">
-                    Grant management permissions for <span className="font-medium text-white">{appointModalClass.name}</span> to a colleague.
+                  <p className="mt-3 text-xs text-[#a3a9b8]">
+                    Grant management permissions for <span className="text-[#eef0f5]">{appointModalClass.name}</span>.
                   </p>
 
                   <form onSubmit={handleAddAdminSubmit} className="mt-4 space-y-3">
                     <div>
-                      <label className="block text-[11px] text-[#85858b] mb-1">Teacher email</label>
+                      <label className="block text-[11px] text-[#7a8296] mb-1">Teacher email</label>
                       <input
                         type="email"
                         required
@@ -670,7 +641,7 @@ function WorkspaceShell({ user, role, token, onLogout }) {
                         onChange={(e) => setAdminEmail(e.target.value)}
                         placeholder="colleague@university.edu"
                         disabled={addingAdmin}
-                        className="input-field w-full rounded-lg px-3 py-2 text-xs text-[#ededed]"
+                        className="input-field w-full rounded-lg px-3 py-1.5 text-xs text-[#eef0f5]"
                       />
                     </div>
 
@@ -689,16 +660,16 @@ function WorkspaceShell({ user, role, token, onLogout }) {
                       <button
                         type="button"
                         onClick={() => setAppointModalClass(null)}
-                        className="rounded-lg border border-[rgba(237,237,237,0.08)] bg-[#10121a] px-3 py-1.5 text-xs text-[#a1a1a6]"
+                        className="rounded-lg border border-[rgba(238,240,245,0.08)] bg-[#11141c] px-3 py-1.5 text-xs text-[#a3a9b8]"
                       >
                         Cancel
                       </button>
                       <button
                         type="submit"
                         disabled={addingAdmin || !adminEmail.trim()}
-                        className="btn-primary rounded-lg px-4 py-1.5 text-xs font-medium disabled:opacity-50"
+                        className="btn-primary rounded-lg px-3.5 py-1.5 text-xs disabled:opacity-50"
                       >
-                        {addingAdmin ? 'Granting...' : 'Appoint Admin'}
+                        {addingAdmin ? 'Granting...' : 'Appoint admin'}
                       </button>
                     </div>
                   </form>
