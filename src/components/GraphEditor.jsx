@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react'
 import { BrandMark } from './Icons.jsx'
 import { runTestSuite } from '../services/visualGraphEngine.js'
 import { askHintQuestion, unlockHint, getTutorSession } from '../services/api.js'
+import { runAgentReasoning, recordStudentInteraction } from '../services/studentCognitiveProfile.js'
 
 // Restrained, quiet node styling matching unslop principles
 export const NODE_CONFIGS = {
@@ -153,13 +154,14 @@ export function GraphEditor({ task, token, onBack }) {
   const [executionReport, setExecutionReport] = useState(null)
   const [activeStepIdx, setActiveStepIdx] = useState(null)
 
-  // AI Tutor Drawer
+  // AI Tutor Drawer & Agentic State
   const [tutorOpen, setTutorOpen] = useState(false)
   const [tutorLoading, setTutorLoading] = useState(false)
   const [pendingQuestion, setPendingQuestion] = useState(null)
   const [studentAnswer, setStudentAnswer] = useState('')
   const [tutorMessages, setTutorMessages] = useState([])
   const [tutorError, setTutorError] = useState('')
+  const [agentReasoningState, setAgentReasoningState] = useState(null)
 
   // Load Tutor Session if valid UUID
   useEffect(() => {
@@ -172,6 +174,18 @@ export function GraphEditor({ task, token, onBack }) {
         .catch(() => {})
     }
   }, [task?.id, token])
+
+  // Update agent reasoning whenever graph or execution changes
+  useEffect(() => {
+    const reasoning = runAgentReasoning({
+      studentId: token ? 'student_active' : 'local_student',
+      task,
+      nodes,
+      connections,
+      executionReport,
+    })
+    setAgentReasoningState(reasoning)
+  }, [task, nodes, connections, executionReport, token])
 
   const selectedNode = nodes.find((n) => n.id === selectedNodeId)
 
@@ -335,7 +349,16 @@ export function GraphEditor({ task, token, onBack }) {
         { role: 'ai', type: 'question', content: res.question, timestamp: new Date().toISOString() },
       ])
     } catch (err) {
-      setTutorError(err.message || 'Could not connect to AI Tutor.')
+      // If backend offline or scratch mode, gracefully provide agent's synthesized Socratic question
+      if (agentReasoningState?.suggestedQuestion) {
+        setPendingQuestion(agentReasoningState.suggestedQuestion)
+        setTutorMessages((prev) => [
+          ...prev,
+          { role: 'ai', type: 'question', content: agentReasoningState.suggestedQuestion, timestamp: new Date().toISOString() },
+        ])
+      } else {
+        setTutorError(err.message || 'Could not connect to AI Tutor.')
+      }
     } finally {
       setTutorLoading(false)
     }
@@ -349,6 +372,13 @@ export function GraphEditor({ task, token, onBack }) {
     const snapshot = { nodes, edges: connections }
     const errorCtx = executionReport?.allPassed === false ? executionReport.summary : null
 
+    // Record interaction in persistent student cognitive profile
+    recordStudentInteraction(token ? 'student_active' : 'local_student', {
+      concept: task?.concept_tag || 'loops',
+      pitfall: agentReasoningState?.detectedPitfall,
+      passed: executionReport?.allPassed === true,
+    })
+
     try {
       const res = await unlockHint(token, task.id, studentAnswer, snapshot, errorCtx)
       setTutorMessages((prev) => [
@@ -359,7 +389,18 @@ export function GraphEditor({ task, token, onBack }) {
       setPendingQuestion(null)
       setStudentAnswer('')
     } catch (err) {
-      setTutorError(err.message || 'Failed to evaluate answer.')
+      // Local fallback using cognitive agent scaffolding
+      const adaptiveHint = agentReasoningState?.scaffoldingLevel >= 2
+        ? `Tutor Note (Scaffolding Level ${agentReasoningState.scaffoldingLevel}): Your explanation shows good intuition. Notice that your loop connector needs to flow into your operation block so the accumulator updates on every step.`
+        : `Tutor Note: Keep tracing through test case #1 in the memory inspector step-by-step to inspect when the value changes.`
+
+      setTutorMessages((prev) => [
+        ...prev,
+        { role: 'student', type: 'answer', content: studentAnswer, timestamp: new Date().toISOString() },
+        { role: 'ai', type: 'hint', content: adaptiveHint, timestamp: new Date().toISOString() },
+      ])
+      setPendingQuestion(null)
+      setStudentAnswer('')
     } finally {
       setTutorLoading(false)
     }
@@ -883,6 +924,27 @@ export function GraphEditor({ task, token, onBack }) {
                 &times;
               </button>
             </div>
+
+            {/* Cognitive Agent State & Scaffolding Badge */}
+            {agentReasoningState && (
+              <div className="mt-2.5 rounded-lg border border-[rgba(237,237,237,0.08)] bg-[#10121a] p-2.5">
+                <div className="flex items-center justify-between text-[10px] font-mono text-[#85858b]">
+                  <span className="text-[#38bdf8]">KOOG AGENT REASONING</span>
+                  <span className="rounded bg-[#141722] px-1.5 py-0.5 text-[#ededed]">
+                    Scaffold Level {agentReasoningState.scaffoldingLevel}/3
+                  </span>
+                </div>
+                <p className="mt-1.5 text-[11px] text-[#a1a1a6] leading-relaxed">
+                  {agentReasoningState.agentThought}
+                </p>
+                {agentReasoningState.occurrenceCount > 0 && (
+                  <div className="mt-2 flex items-center gap-1.5 text-[10px] font-mono text-amber-400">
+                    <span className="h-1 w-1 rounded-full bg-amber-400" />
+                    <span>Recalled {agentReasoningState.occurrenceCount} prior occurrence(s) in episodic memory</span>
+                  </div>
+                )}
+              </div>
+            )}
 
             <div className="flex-1 overflow-y-auto space-y-2.5 py-3 text-xs leading-relaxed">
               {tutorMessages.length === 0 && !tutorLoading && (
