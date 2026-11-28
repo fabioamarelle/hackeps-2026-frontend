@@ -196,55 +196,69 @@ export function ClassAnalyticsModal({ classId, className, token, tasks, onClose 
                     No student activity or enrollments recorded in this class yet.
                   </div>
                 ) : (
-                  analyticsData.students.map((student) => (
-                    <div
-                      key={student.student_id}
-                      className="grid grid-cols-12 items-center gap-3 px-4 py-3 hover:bg-[#1a1e28]/40 transition-colors"
-                    >
-                      <div className="col-span-5 flex items-center gap-2">
-                        <span className="h-6 w-6 rounded-full bg-[#1a1e28] text-[10px] font-medium text-[#eef0f5] flex items-center justify-center">
-                          {student.student_name?.charAt(0) || 'S'}
-                        </span>
-                        <span className="text-xs font-medium text-[#eef0f5]">{student.student_name}</span>
-                      </div>
+                  analyticsData.students.map((student) => {
+                    const studentName = student.full_name || student.student_name || 'Student'
+                    const tasksCompleted = student.tasks?.filter(t => t.teacher_grade !== null && t.teacher_grade !== undefined).length || student.tasks_completed || 0
+                    const hintsUsed = student.hint_count || student.hints_unlocked || 0
+                    
+                    // If a task filter is selected, get that specific task's grade; otherwise show average or latest
+                    const targetTask = selectedTaskFilter
+                      ? student.tasks?.find(t => t.task_id === selectedTaskFilter)
+                      : student.tasks?.[0]
+                    const currentGrade = targetTask?.teacher_grade !== null && targetTask?.teacher_grade !== undefined
+                      ? targetTask.teacher_grade
+                      : student.current_grade
 
-                      <div className="col-span-2 text-center font-mono text-xs text-[#a3a9b8]">
-                        {student.tasks_completed}
-                      </div>
+                    return (
+                      <div
+                        key={student.student_id}
+                        className="grid grid-cols-12 items-center gap-3 px-4 py-3 hover:bg-[#1a1e28]/40 transition-colors"
+                      >
+                        <div className="col-span-5 flex items-center gap-2">
+                          <span className="h-6 w-6 rounded-full bg-[#1a1e28] text-[10px] font-medium text-[#eef0f5] flex items-center justify-center">
+                            {studentName.charAt(0)}
+                          </span>
+                          <span className="text-xs font-medium text-[#eef0f5]">{studentName}</span>
+                        </div>
 
-                      <div className="col-span-2 text-center font-mono text-xs text-[#7a8296]">
-                        {student.hints_unlocked}
-                      </div>
+                        <div className="col-span-2 text-center font-mono text-xs text-[#a3a9b8]">
+                          {tasksCompleted}
+                        </div>
 
-                      <div className="col-span-3 text-right">
-                        {student.current_grade !== undefined ? (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setGradingStudent(student)
-                              setGradeInput(String(student.current_grade))
-                              setFeedbackInput('')
-                            }}
-                            className="rounded border border-[rgba(238,240,245,0.08)] bg-[#1a1e28] px-2.5 py-1 text-xs font-mono text-emerald-400 hover:border-[rgba(238,240,245,0.2)]"
-                          >
-                            {student.current_grade} / 10
-                          </button>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setGradingStudent(student)
-                              setGradeInput('10')
-                              setFeedbackInput('')
-                            }}
-                            className="btn-primary rounded-lg px-2.5 py-1 text-xs"
-                          >
-                            Grade
-                          </button>
-                        )}
+                        <div className="col-span-2 text-center font-mono text-xs text-[#7a8296]">
+                          {hintsUsed}
+                        </div>
+
+                        <div className="col-span-3 text-right">
+                          {currentGrade !== undefined ? (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setGradingStudent({ ...student, student_name: studentName, current_grade: currentGrade })
+                                setGradeInput(String(currentGrade))
+                                setFeedbackInput(targetTask?.teacher_feedback || '')
+                              }}
+                              className="rounded border border-[rgba(238,240,245,0.08)] bg-[#1a1e28] px-2.5 py-1 text-xs font-mono text-emerald-400 hover:border-[rgba(238,240,245,0.2)]"
+                            >
+                              {currentGrade} / 10
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setGradingStudent({ ...student, student_name: studentName })
+                                setGradeInput('10')
+                                setFeedbackInput('')
+                              }}
+                              className="btn-primary rounded-lg px-2.5 py-1 text-xs"
+                            >
+                              Grade
+                            </button>
+                          )}
+                        </div>
                       </div>
-                    </div>
-                  ))
+                    )
+                  })
                 )}
               </div>
             </div>
