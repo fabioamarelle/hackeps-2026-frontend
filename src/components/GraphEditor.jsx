@@ -1,10 +1,9 @@
 import { useState, useEffect, useRef } from 'react'
-import { BrandMark } from './Icons.jsx'
+import { BrandMark, Icon } from './Icons.jsx'
 import { runTestSuite } from '../services/visualGraphEngine.js'
 import { askHintQuestion, unlockHint, getTutorSession } from '../services/api.js'
 import { runAgentReasoning, recordStudentInteraction } from '../services/studentCognitiveProfile.js'
 
-// Restrained Ink-aligned node styling
 export const NODE_CONFIGS = {
   start: {
     title: 'Start',
@@ -23,25 +22,25 @@ export const NODE_CONFIGS = {
     outputs: [{ id: 'out', label: 'Flow' }],
   },
   loop: {
-    title: 'Loop',
-    category: 'Loop',
+    title: 'For Loop',
+    category: 'Control Flow',
     headerBg: 'bg-[#1e1910] text-[#fde047] border-b border-[#3b2d13]',
     accentBorder: 'border-[#3b2d13]',
     dotColor: '#eab308',
     outputs: [
-      { id: 'body', label: 'Each item', desc: 'Iteration' },
-      { id: 'completed', label: 'After all', desc: 'When finished' },
+      { id: 'body', label: 'Loop body', desc: 'Each item' },
+      { id: 'completed', label: 'Completed', desc: 'When finished' },
     ],
   },
   condition: {
     title: 'Branch (If)',
-    category: 'Branch',
+    category: 'Logic',
     headerBg: 'bg-[#1a1324] text-[#d8b4fe] border-b border-[#311c47]',
     accentBorder: 'border-[#311c47]',
     dotColor: '#c084fc',
     outputs: [
-      { id: 'true', label: 'Yes', desc: 'True' },
-      { id: 'false', label: 'No', desc: 'False' },
+      { id: 'true', label: 'True', desc: 'Condition met' },
+      { id: 'false', label: 'False', desc: 'Otherwise' },
     ],
   },
   operation: {
@@ -53,7 +52,7 @@ export const NODE_CONFIGS = {
     outputs: [{ id: 'out', label: 'Flow' }],
   },
   output: {
-    title: 'Return',
+    title: 'Return Output',
     category: 'Result',
     headerBg: 'bg-[#211319] text-[#fda4af] border-b border-[#3b1923]',
     accentBorder: 'border-[#3b1923]',
@@ -62,9 +61,10 @@ export const NODE_CONFIGS = {
   },
 }
 
-export function GraphEditor({ task, token, onBack }) {
+export function GraphEditor({ task, token, onBack, onSolved }) {
   const storageKey = `nudge_graph_state_${task?.id || 'scratch'}`
 
+  // 1. Persistent Nodes with safe fallback
   const [nodes, setNodes] = useState(() => {
     try {
       const saved = localStorage.getItem(`${storageKey}_nodes`)
@@ -89,6 +89,7 @@ export function GraphEditor({ task, token, onBack }) {
     ]
   })
 
+  // 2. Persistent Connections
   const [connections, setConnections] = useState(() => {
     try {
       const saved = localStorage.getItem(`${storageKey}_conns`)
@@ -127,21 +128,29 @@ export function GraphEditor({ task, token, onBack }) {
     } catch {}
   }, [connections, storageKey])
 
+  // Canvas Viewport Pan & Zoom
   const [pan, setPan] = useState({ x: 0, y: 0 })
   const [zoom, setZoom] = useState(1)
-  const [isPanningCanvas, setIsPanningCanvas] = useState(false)
+  const [isPanning, setIsPanning] = useState(false)
   const [panStart, setPanStart] = useState({ x: 0, y: 0 })
   const canvasRef = useRef(null)
 
+  // Selection & Wire Editing
   const [selectedNodeId, setSelectedNodeId] = useState(null)
-  const [draggingId, setDraggingId] = useState(null)
+  const [selectedWireId, setSelectedWireId] = useState(null)
+  const [draggingNodeId, setDraggingNodeId] = useState(null)
   const [dragOffset, setDragOffset] = useState({ x: 0, y: 0 })
 
+  // Interactive Wiring State
   const [activeWiring, setActiveWiring] = useState(null)
 
+  // Execution Report & Stepper
   const [executionReport, setExecutionReport] = useState(null)
   const [activeStepIdx, setActiveStepIdx] = useState(null)
+  const [isPlaying, setIsPlaying] = useState(false)
+  const [playbackSpeed, setPlaybackSpeed] = useState(600) // ms per step
 
+  // AI Tutor Drawer
   const [tutorOpen, setTutorOpen] = useState(false)
   const [tutorLoading, setTutorLoading] = useState(false)
   const [pendingQuestion, setPendingQuestion] = useState(null)
@@ -150,17 +159,87 @@ export function GraphEditor({ task, token, onBack }) {
   const [tutorError, setTutorError] = useState('')
   const [agentReasoningState, setAgentReasoningState] = useState(null)
 
+  // Native non-passive wheel listener for smooth Ctrl+Zoom & two-finger pan
   useEffect(() => {
-    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(task?.id || '')
-    if (isUuid && token) {
-      getTutorSession(token, task.id)
-        .then((data) => {
-          if (data?.messages) setTutorMessages(data.messages)
-        })
-        .catch(() => {})
-    }
-  }, [task?.id, token])
+    const el = canvasRef.current
+    if (!el) return
 
+    function onWheelHandler(e) {
+      e.preventDefault()
+      if (e.ctrlKey || e.metaKey) {
+        // Zoom centered on cursor
+        const rect = el.getBoundingClientRect()
+        const mouseX = e.clientX - rect.left
+        const mouseY = e.clientY - rect.top
+
+        const zoomDelta = e.deltaY < 0 ? 1.08 : 0.92
+        setZoom((prevZoom) => {
+          const nextZoom = Math.min(Math.max(0.35, prevZoom * zoomDelta), 2.5)
+          // Adjust pan so point under cursor remains stable
+          setPan((prevPan) => ({
+            x: mouseX - (mouseX - prevPan.x) * (nextZoom / prevZoom),
+            y: mouseY - (mouseY - prevPan.y) * (nextZoom / prevZoom),
+          }))
+          return nextZoom
+        })
+      } else {
+        // Pan
+        setPan((prev) => ({
+          x: prev.x - e.deltaX,
+          y: prev.y - e.deltaY,
+        }))
+      }
+    }
+
+    el.addEventListener('wheel', onWheelHandler, { passive: false })
+    return () => el.removeEventListener('wheel', onWheelHandler)
+  }, [])
+
+  // Keyboard shortcut to delete selected wire or node
+  useEffect(() => {
+    function handleKeyDown(e) {
+      if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return
+
+      if (e.key === 'Delete' || e.key === 'Backspace') {
+        if (selectedWireId) {
+          setConnections((prev) => prev.filter((c) => c.id !== selectedWireId))
+          setSelectedWireId(null)
+        } else if (selectedNodeId) {
+          const node = nodes.find((n) => n.id === selectedNodeId)
+          if (node && !node.isStart) {
+            handleDeleteNode(selectedNodeId)
+          }
+        }
+      } else if (e.key === 'Escape') {
+        setActiveWiring(null)
+        setSelectedWireId(null)
+      }
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [selectedWireId, selectedNodeId, nodes])
+
+  // Playback timer for animated execution
+  useEffect(() => {
+    let timer = null
+    if (isPlaying && executionReport?.latestTrace) {
+      const traceLen = executionReport.latestTrace.length
+      timer = setInterval(() => {
+        setActiveStepIdx((prev) => {
+          if (prev === null || prev >= traceLen - 1) {
+            setIsPlaying(false)
+            return prev
+          }
+          return prev + 1
+        })
+      }, playbackSpeed)
+    }
+    return () => {
+      if (timer) clearInterval(timer)
+    }
+  }, [isPlaying, executionReport, playbackSpeed])
+
+  // Update Agent Reasoning State
   useEffect(() => {
     const reasoning = runAgentReasoning({
       studentId: token ? 'student_active' : 'local_student',
@@ -182,15 +261,15 @@ export function GraphEditor({ task, token, onBack }) {
 
   function handleAddNode(type) {
     const id = `node_${Date.now().toString().slice(-4)}`
-    const spawnX = Math.round((-pan.x + 300) / zoom)
-    const spawnY = Math.round((-pan.y + 200) / zoom)
+    const spawnX = Math.round((-pan.x + 280) / zoom)
+    const spawnY = Math.round((-pan.y + 180) / zoom)
 
     const newNode = {
       id,
       type,
       isStart: type === 'start',
-      x: spawnX + Math.random() * 40,
-      y: spawnY + Math.random() * 40,
+      x: spawnX + Math.random() * 30,
+      y: spawnY + Math.random() * 30,
       varName: type === 'variable' ? 'total' : undefined,
       initialValue: type === 'variable' ? '0' : undefined,
       iteratorVar: type === 'loop' ? 'item' : undefined,
@@ -202,6 +281,7 @@ export function GraphEditor({ task, token, onBack }) {
     }
     setNodes((prev) => [...prev, newNode])
     setSelectedNodeId(id)
+    setSelectedWireId(null)
   }
 
   function handleDeleteNode(id) {
@@ -212,6 +292,7 @@ export function GraphEditor({ task, token, onBack }) {
 
   function handleStartPortDrag(nodeId, portId) {
     setActiveWiring({ fromNode: nodeId, fromPort: portId })
+    setSelectedWireId(null)
   }
 
   function handleTargetNodeClick(targetNodeId) {
@@ -239,34 +320,36 @@ export function GraphEditor({ task, token, onBack }) {
   function handleNodeMouseDown(e, node) {
     e.stopPropagation()
     setSelectedNodeId(node.id)
-    setDraggingId(node.id)
+    setSelectedWireId(null)
+    setDraggingNodeId(node.id)
     setDragOffset({
-      x: e.clientX / zoom - node.x,
-      y: e.clientY / zoom - node.y,
+      x: (e.clientX - pan.x) / zoom - node.x,
+      y: (e.clientY - pan.y) / zoom - node.y,
     })
   }
 
   function handleCanvasMouseDown(e) {
     if (e.target === canvasRef.current || e.target.tagName === 'svg' || e.button === 1 || e.altKey) {
-      setIsPanningCanvas(true)
+      setIsPanning(true)
+      setSelectedWireId(null)
       setPanStart({ x: e.clientX - pan.x, y: e.clientY - pan.y })
     }
   }
 
   function handleMouseMove(e) {
-    if (draggingId) {
+    if (draggingNodeId) {
       setNodes((prev) =>
         prev.map((n) =>
-          n.id === draggingId
+          n.id === draggingNodeId
             ? {
                 ...n,
-                x: Math.round(e.clientX / zoom - dragOffset.x),
-                y: Math.round(e.clientY / zoom - dragOffset.y),
+                x: Math.round((e.clientX - pan.x) / zoom - dragOffset.x),
+                y: Math.round((e.clientY - pan.y) / zoom - dragOffset.y),
               }
             : n
         )
       )
-    } else if (isPanningCanvas) {
+    } else if (isPanning) {
       setPan({
         x: e.clientX - panStart.x,
         y: e.clientY - panStart.y,
@@ -275,21 +358,8 @@ export function GraphEditor({ task, token, onBack }) {
   }
 
   function handleMouseUp() {
-    setDraggingId(null)
-    setIsPanningCanvas(false)
-  }
-
-  function handleWheel(e) {
-    e.preventDefault()
-    if (e.ctrlKey || e.metaKey) {
-      const zoomFactor = e.deltaY < 0 ? 1.05 : 0.95
-      setZoom((z) => Math.min(Math.max(0.4, z * zoomFactor), 2.2))
-    } else {
-      setPan((p) => ({
-        x: p.x - e.deltaX,
-        y: p.y - e.deltaY,
-      }))
-    }
+    setDraggingNodeId(null)
+    setIsPanning(false)
   }
 
   function handleRun() {
@@ -300,7 +370,12 @@ export function GraphEditor({ task, token, onBack }) {
     ]
     const report = runTestSuite(nodes, connections, testCases)
     setExecutionReport(report)
-    setActiveStepIdx(report.latestTrace?.length ? report.latestTrace.length - 1 : null)
+    setActiveStepIdx(0) // Start from step 0 for playback
+    setIsPlaying(true)
+
+    if (report.allPassed && onSolved) {
+      onSolved()
+    }
   }
 
   async function handleAskTutor() {
@@ -310,6 +385,15 @@ export function GraphEditor({ task, token, onBack }) {
 
     const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(task?.id || '')
     if (!isUuid) {
+      if (agentReasoningState?.suggestedQuestion) {
+        setPendingQuestion(agentReasoningState.suggestedQuestion)
+        setTutorMessages((prev) => [
+          ...prev,
+          { role: 'ai', type: 'question', content: agentReasoningState.suggestedQuestion, timestamp: new Date().toISOString() },
+        ])
+        setTutorLoading(false)
+        return
+      }
       setTutorError('Save this task to a classroom first to enable AI tutoring')
       setTutorLoading(false)
       return
@@ -410,17 +494,31 @@ export function GraphEditor({ task, token, onBack }) {
           )}
         </div>
 
-        <div className="flex items-center gap-2">
-          <span className="font-mono text-[11px] text-[#7a8296] hidden sm:inline mr-2">
-            Ctrl + scroll to zoom &bull; Drag to pan
-          </span>
+        <div className="flex items-center gap-3">
+          {/* Quick Zoom Indicator with Reset Button */}
+          <div className="flex items-center gap-1.5 text-[11px] font-mono text-[#7a8296]">
+            <span>{Math.round(zoom * 100)}%</span>
+            {Math.round(zoom * 100) !== 100 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setZoom(1)
+                  setPan({ x: 0, y: 0 })
+                }}
+                className="text-[10px] text-[#a3a9b8] underline hover:text-white"
+              >
+                Reset
+              </button>
+            )}
+          </div>
 
           <button
             type="button"
             onClick={handleRun}
-            className="btn-primary rounded-lg px-3.5 py-1 text-xs"
+            className="btn-primary flex items-center gap-1.5 rounded-lg px-3.5 py-1 text-xs"
           >
-            Run tests
+            <Icon name="play" className="h-3 w-3 fill-current" />
+            <span>Run tests</span>
           </button>
 
           <button
@@ -437,34 +535,43 @@ export function GraphEditor({ task, token, onBack }) {
         </div>
       </header>
 
-      {/* 3-Column Layout */}
+      {/* Main 3-Column IDE Layout */}
       <div className="relative flex flex-1 overflow-hidden">
         {/* Left Column: Problem & Node Palette */}
-        <aside className="w-60 shrink-0 border-r border-[rgba(238,240,245,0.08)] bg-[#07080d] p-4 flex flex-col z-10 overflow-y-auto">
-          <div className="border-b border-[rgba(238,240,245,0.08)] pb-4">
-            <span className="text-xs text-[#7a8296]">Problem</span>
+        <aside className="w-56 shrink-0 border-r border-[rgba(238,240,245,0.08)] bg-[#07080d] p-3.5 flex flex-col z-10 overflow-y-auto">
+          <div className="border-b border-[rgba(238,240,245,0.08)] pb-3.5">
+            <span className="text-xs font-medium text-[#7a8296]">Problem</span>
             <p className="mt-1 text-xs leading-relaxed text-[#eef0f5]">
               {task?.description || 'Build an algorithm that loops over items and returns the total.'}
             </p>
             {task?.theory && (
-              <div className="mt-3 rounded border border-[rgba(238,240,245,0.08)] bg-[#11141c] p-2 text-[11px] leading-relaxed text-[#7a8296]">
+              <div className="mt-2.5 rounded border border-[rgba(238,240,245,0.08)] bg-[#11141c] p-2 text-[11px] leading-relaxed text-[#7a8296]">
                 <span className="text-[#a3a9b8]">Concept: </span>
                 {task.theory}
               </div>
             )}
           </div>
 
-          <div className="mt-4 flex-1">
-            <span className="text-xs text-[#7a8296]">Blocks</span>
-            <div className="mt-2 space-y-1">
+          <div className="mt-3.5 flex-1">
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-xs font-medium text-[#7a8296]">Block Library</span>
+              <span className="text-[10px] text-[#7a8296]">Click to add</span>
+            </div>
+            <div className="space-y-1">
               {Object.entries(NODE_CONFIGS).map(([type, cfg]) => (
                 <button
                   key={type}
                   type="button"
                   onClick={() => handleAddNode(type)}
-                  className="w-full rounded-lg px-2.5 py-2 text-left transition-colors flex items-center justify-between hover:bg-[#11141c] border border-transparent hover:border-[rgba(238,240,245,0.08)]"
+                  className="w-full rounded-lg px-2.5 py-1.5 text-left transition-colors flex items-center justify-between hover:bg-[#11141c] border border-transparent hover:border-[rgba(238,240,245,0.08)]"
                 >
-                  <span className="text-xs text-[#eef0f5]">{cfg.title}</span>
+                  <div className="flex items-center gap-2">
+                    <span
+                      className="h-1.5 w-1.5 rounded-full"
+                      style={{ backgroundColor: cfg.dotColor }}
+                    />
+                    <span className="text-xs text-[#eef0f5]">{cfg.title}</span>
+                  </div>
                   <span className="text-xs text-[#7a8296]">+</span>
                 </button>
               ))}
@@ -472,39 +579,85 @@ export function GraphEditor({ task, token, onBack }) {
           </div>
         </aside>
 
-        {/* Center: Canvas */}
+        {/* Center: Infinite Canvas */}
         <div
           ref={canvasRef}
           onMouseDown={handleCanvasMouseDown}
-          onWheel={handleWheel}
           className="relative flex-1 bg-subtle-grid overflow-hidden cursor-grab active:cursor-grabbing"
           style={{
             backgroundPosition: `${pan.x}px ${pan.y}px`,
             backgroundSize: `${32 * zoom}px ${32 * zoom}px`,
           }}
         >
+          {/* Active Wiring Helper Banner */}
           {activeWiring && (
-            <div className="absolute top-4 left-4 z-20 rounded border border-[rgba(238,240,245,0.14)] bg-[#11141c] px-3 py-1.5 text-xs text-[#eef0f5]">
-              Connecting from <span className="font-mono">{activeWiring.fromNode}:{activeWiring.fromPort}</span> &rarr; Click target block
+            <div className="absolute top-4 left-4 z-30 rounded-lg border border-[rgba(238,240,245,0.18)] bg-[#11141c] px-3 py-1.5 text-xs text-[#eef0f5] shadow-lg flex items-center gap-2">
+              <span>Connecting <strong className="font-mono text-[#38bdf8]">{activeWiring.fromNode}:{activeWiring.fromPort}</strong> &rarr; Click target block</span>
               <button
                 type="button"
                 onClick={() => setActiveWiring(null)}
-                className="ml-3 text-[11px] text-[#7a8296] hover:text-[#eef0f5]"
+                className="ml-2 text-[11px] text-[#7a8296] hover:text-[#fda4af]"
               >
                 Cancel
               </button>
             </div>
           )}
 
+          {/* Wire Selection Banner */}
+          {selectedWireId && !activeWiring && (
+            <div className="absolute top-4 left-4 z-30 rounded-lg border border-red-500/30 bg-[#161014] px-3 py-1.5 text-xs text-[#fda4af] shadow-lg flex items-center gap-2">
+              <span>Wire selected. Press <kbd className="font-mono px-1 border border-red-500/40 rounded">Delete</kbd> to remove.</span>
+              <button
+                type="button"
+                onClick={() => {
+                  setConnections((prev) => prev.filter((c) => c.id !== selectedWireId))
+                  setSelectedWireId(null)
+                }}
+                className="underline text-white ml-2 text-[11px]"
+              >
+                Delete Wire
+              </button>
+            </div>
+          )}
+
+          {/* Canvas Transform Layer */}
           <div
             className="absolute inset-0 origin-top-left pointer-events-none"
             style={{
               transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
             }}
           >
-            {/* SVG Wires */}
-            <svg className="absolute inset-0 h-[8000px] w-[8000px] pointer-events-none -translate-x-[4000px] -translate-y-[4000px]">
-              <g transform="translate(4000, 4000)">
+            {/* SVG Precision Curves with Arrowheads */}
+            <svg
+              className="absolute inset-0 h-[10000px] w-[10000px] pointer-events-none -translate-x-[5000px] -translate-y-[5000px]"
+              style={{ overflow: 'visible' }}
+            >
+              <defs>
+                <marker
+                  id="wire-arrow"
+                  viewBox="0 0 10 10"
+                  refX="6"
+                  refY="5"
+                  markerWidth="5"
+                  markerHeight="5"
+                  orient="auto-start-reverse"
+                >
+                  <path d="M 0 1 L 8 5 L 0 9 z" fill="rgba(238, 240, 245, 0.45)" />
+                </marker>
+                <marker
+                  id="wire-arrow-active"
+                  viewBox="0 0 10 10"
+                  refX="6"
+                  refY="5"
+                  markerWidth="5"
+                  markerHeight="5"
+                  orient="auto-start-reverse"
+                >
+                  <path d="M 0 1 L 8 5 L 0 9 z" fill="#38bdf8" />
+                </marker>
+              </defs>
+
+              <g transform="translate(5000, 5000)">
                 {connections.map((c) => {
                   const fromN = nodes.find((n) => n.id === c.fromNode)
                   const toN = nodes.find((n) => n.id === c.toNode)
@@ -512,34 +665,66 @@ export function GraphEditor({ task, token, onBack }) {
 
                   const fromCfg = NODE_CONFIGS[fromN.type] || NODE_CONFIGS.variable
 
+                  // Calculate exact port height
                   const portIdx = fromCfg.outputs.findIndex((p) => p.id === c.fromPort)
-                  const portOffset = portIdx >= 0 ? 52 + portIdx * 24 : 52
+                  const portOffset = portIdx >= 0 ? 50 + portIdx * 24 : 50
 
+                  // Output port on right side (x + 224), Input target on left side (x)
                   const x1 = fromN.x + 224
                   const y1 = fromN.y + portOffset
                   const x2 = toN.x
-                  const y2 = toN.y + 34
-                  const dx = Math.max(36, (x2 - x1) / 2)
+                  const y2 = toN.y + 32
+
+                  // Smooth cubic bezier control points
+                  const dx = Math.max(45, Math.abs(x2 - x1) * 0.45)
+                  const pathData = `M ${x1} ${y1} C ${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2} ${y2}`
 
                   const isLoopBody = c.fromPort === 'body'
                   const isFalse = c.fromPort === 'false'
+                  const isSelected = selectedWireId === c.id
+                  const isWireActive = activeStep?.nodeId === fromN.id
 
                   return (
-                    <g key={c.id}>
+                    <g key={c.id} className="pointer-events-auto">
+                      {/* Invisible wider hit-target for effortless clicking/selecting */}
                       <path
-                        d={`M ${x1} ${y1} C ${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2} ${y2}`}
+                        d={pathData}
                         fill="none"
-                        stroke={fromCfg.dotColor || 'rgba(238, 240, 245, 0.35)'}
-                        strokeWidth="1.75"
-                        strokeDasharray={isLoopBody ? '4 3' : (isFalse ? '3 3' : 'none')}
-                        opacity={0.8}
+                        stroke="transparent"
+                        strokeWidth="16"
+                        className="cursor-pointer"
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          setSelectedWireId(c.id)
+                          setSelectedNodeId(null)
+                        }}
                       />
+
+                      {/* Visible render line */}
+                      <path
+                        d={pathData}
+                        fill="none"
+                        stroke={
+                          isSelected
+                            ? '#fb7185'
+                            : isWireActive
+                            ? '#38bdf8'
+                            : fromCfg.dotColor || 'rgba(238, 240, 245, 0.35)'
+                        }
+                        strokeWidth={isSelected ? '2.5' : isWireActive ? '2.5' : '1.75'}
+                        strokeDasharray={isLoopBody ? '5 3' : (isFalse ? '3 3' : 'none')}
+                        opacity={isSelected ? 1 : isWireActive ? 1 : 0.75}
+                        markerEnd={isWireActive ? 'url(#wire-arrow-active)' : 'url(#wire-arrow)'}
+                      />
+
+                      {/* Port Label */}
                       <text
-                        x={x1 + 6}
+                        x={x1 + 8}
                         y={y1 - 4}
                         fill={fromCfg.dotColor}
                         fontSize="9"
                         fontFamily="monospace"
+                        className="pointer-events-none"
                       >
                         {c.fromPort}
                       </text>
@@ -549,7 +734,7 @@ export function GraphEditor({ task, token, onBack }) {
               </g>
             </svg>
 
-            {/* Nodes */}
+            {/* Visual Scripting Nodes */}
             {nodes.map((node) => {
               const cfg = NODE_CONFIGS[node.type] || NODE_CONFIGS.variable
               const isSelected = selectedNodeId === node.id
@@ -566,14 +751,15 @@ export function GraphEditor({ task, token, onBack }) {
                   style={{
                     transform: `translate(${node.x}px, ${node.y}px)`,
                   }}
-                  className={`pointer-events-auto absolute w-56 rounded-lg border transition-colors ${
+                  className={`pointer-events-auto absolute w-56 rounded-lg border transition-shadow ${
                     isActive
-                      ? 'border-[#eef0f5] bg-[#1a1e28]'
+                      ? 'border-[#38bdf8] ring-2 ring-[#38bdf8]/30 bg-[#141b2b]'
                       : isSelected
-                      ? 'border-[rgba(238,240,245,0.4)] bg-[#11141c]'
-                      : `bg-[#0e111a] ${cfg.accentBorder} hover:border-[rgba(238,240,245,0.22)]`
+                      ? 'border-[#eef0f5] bg-[#11141c]'
+                      : `bg-[#0e111a] ${cfg.accentBorder} hover:border-[rgba(238,240,245,0.25)]`
                   }`}
                 >
+                  {/* Node Header */}
                   <div className={`flex items-center justify-between px-3 py-1.5 rounded-t-lg ${cfg.headerBg}`}>
                     <div className="flex items-center gap-1.5">
                       <span
@@ -589,16 +775,17 @@ export function GraphEditor({ task, token, onBack }) {
                           e.stopPropagation()
                           handleDeleteNode(node.id)
                         }}
-                        className="text-[11px] text-[#7a8296] hover:text-[#eef0f5]"
+                        className="text-[11px] text-[#7a8296] hover:text-[#fda4af]"
                       >
                         &times;
                       </button>
                     )}
                   </div>
 
+                  {/* Low-Code Natural Language Description */}
                   <div className="p-3 text-xs leading-relaxed space-y-1">
                     {node.type === 'start' && (
-                      <p className="text-[11px] text-[#7a8296]">Workflow starts here</p>
+                      <p className="text-[11px] text-[#7a8296]">Workflow begins here</p>
                     )}
 
                     {node.type === 'variable' && (
@@ -635,6 +822,7 @@ export function GraphEditor({ task, token, onBack }) {
                     )}
                   </div>
 
+                  {/* Output Connectors with click-to-wire */}
                   {cfg.outputs.length > 0 && (
                     <div className="border-t border-[rgba(238,240,245,0.06)] bg-[#07080d]/80 px-2.5 py-1.5 rounded-b-lg space-y-1">
                       {cfg.outputs.map((port) => {
@@ -643,23 +831,42 @@ export function GraphEditor({ task, token, onBack }) {
                           activeWiring.fromNode === node.id &&
                           activeWiring.fromPort === port.id
 
+                        const existingConn = connections.find(
+                          (c) => c.fromNode === node.id && c.fromPort === port.id
+                        )
+
                         return (
                           <div key={port.id} className="flex items-center justify-between text-[11px]">
                             <span className="text-[#7a8296]">{port.label}</span>
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation()
-                                handleStartPortDrag(node.id, port.id)
-                              }}
-                              className={`rounded px-1.5 py-0.5 font-mono text-[9px] transition-colors ${
-                                isTargetActive
-                                  ? 'bg-[#eef0f5] text-[#0b0d14] font-medium'
-                                  : 'bg-[#11141c] text-[#a3a9b8] hover:text-[#eef0f5]'
-                              }`}
-                            >
-                              {isTargetActive ? 'Target...' : 'Connect \u2192'}
-                            </button>
+                            <div className="flex items-center gap-1.5">
+                              {existingConn && (
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation()
+                                    setConnections((prev) => prev.filter((c) => c.id !== existingConn.id))
+                                  }}
+                                  title="Disconnect wire"
+                                  className="text-[10px] text-[#7a8296] hover:text-[#fda4af]"
+                                >
+                                  &times;
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation()
+                                  handleStartPortDrag(node.id, port.id)
+                                }}
+                                className={`rounded px-1.5 py-0.5 font-mono text-[9px] transition-colors ${
+                                  isTargetActive
+                                    ? 'bg-[#eef0f5] text-[#0b0d14] font-medium'
+                                    : 'bg-[#11141c] text-[#a3a9b8] hover:text-[#eef0f5]'
+                                }`}
+                              >
+                                {isTargetActive ? 'Target...' : (existingConn ? 'Rewire \u2192' : 'Connect \u2192')}
+                              </button>
+                            </div>
                           </div>
                         )
                       })}
@@ -670,37 +877,85 @@ export function GraphEditor({ task, token, onBack }) {
             })}
           </div>
 
-          {/* Test Case Floating Panel */}
+          {/* Floating Playback & Stepper Control Dock */}
           {executionReport && (
-            <div className="absolute bottom-4 left-4 right-4 max-w-md surface-card rounded-xl p-3 z-10">
+            <div className="absolute bottom-4 left-4 right-4 max-w-lg surface-card rounded-xl p-3 shadow-2xl z-20">
               <div className="flex items-center justify-between border-b border-[rgba(238,240,245,0.08)] pb-2 text-xs">
-                <span className="text-[#7a8296]">Test results</span>
-                <span className={`font-medium ${executionReport.allPassed ? 'text-emerald-400' : 'text-rose-400'}`}>
-                  {executionReport.allPassed ? 'All passed' : 'Failed'}
-                </span>
+                <div className="flex items-center gap-2">
+                  <span className={`h-2 w-2 rounded-full ${executionReport.allPassed ? 'bg-emerald-400' : 'bg-rose-400'}`} />
+                  <span className="font-medium text-[#eef0f5]">
+                    {executionReport.allPassed ? 'All test cases passed' : 'Tests failed'}
+                  </span>
+                </div>
+
+                {/* Animated Play / Pause / Step Controls */}
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setIsPlaying(!isPlaying)}
+                    className="rounded border border-[rgba(238,240,245,0.08)] bg-[#1a1e28] px-2 py-0.5 text-xs text-[#eef0f5] hover:bg-[#232836]"
+                  >
+                    {isPlaying ? 'Pause' : 'Play'}
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={activeStepIdx <= 0}
+                    onClick={() => {
+                      setIsPlaying(false)
+                      setActiveStepIdx((prev) => Math.max(0, prev - 1))
+                    }}
+                    className="rounded border border-[rgba(238,240,245,0.08)] bg-[#1a1e28] px-2 py-0.5 text-xs text-[#a3a9b8] disabled:opacity-30"
+                  >
+                    &larr; Step
+                  </button>
+
+                  <span className="font-mono text-[11px] text-[#7a8296] px-1">
+                    {activeStepIdx !== null ? activeStepIdx + 1 : 0} / {executionReport.latestTrace?.length || 0}
+                  </span>
+
+                  <button
+                    type="button"
+                    disabled={activeStepIdx >= (executionReport.latestTrace?.length || 1) - 1}
+                    onClick={() => {
+                      setIsPlaying(false)
+                      setActiveStepIdx((prev) => Math.min((executionReport.latestTrace?.length || 1) - 1, prev + 1))
+                    }}
+                    className="rounded border border-[rgba(238,240,245,0.08)] bg-[#1a1e28] px-2 py-0.5 text-xs text-[#a3a9b8] disabled:opacity-30"
+                  >
+                    Step &rarr;
+                  </button>
+
+                  <select
+                    value={playbackSpeed}
+                    onChange={(e) => setPlaybackSpeed(Number(e.target.value))}
+                    className="input-field rounded px-1.5 py-0.5 text-[10px] font-mono text-[#a3a9b8]"
+                  >
+                    <option value={1000}>1.0x</option>
+                    <option value={600}>1.5x</option>
+                    <option value={300}>2.5x</option>
+                  </select>
+                </div>
               </div>
 
-              <div className="mt-2 space-y-1 font-mono text-[11px]">
-                {executionReport.results.map((r, i) => (
-                  <div key={i} className="flex items-center justify-between text-[#7a8296]">
-                    <span>Input: {JSON.stringify(r.input)}</span>
-                    <span className={r.passed ? 'text-emerald-400' : 'text-rose-400'}>
-                      {r.passed ? `OK (${JSON.stringify(r.actual)})` : `Got ${JSON.stringify(r.actual)}, expected ${JSON.stringify(r.expected)}`}
-                    </span>
-                  </div>
-                ))}
-              </div>
+              {/* Active Step Log */}
+              {activeStep && (
+                <div className="mt-2 flex items-center justify-between text-xs font-mono text-[#a3a9b8] bg-[#07080d] p-2 rounded">
+                  <span>Step {activeStep.step}: {activeStep.log}</span>
+                  <span className="text-[#7a8296] text-[10px]">{activeStep.nodeType}</span>
+                </div>
+              )}
             </div>
           )}
         </div>
 
-        {/* Right Column: Inspector */}
-        <aside className="w-60 shrink-0 border-l border-[rgba(238,240,245,0.08)] bg-[#07080d] p-4 flex flex-col z-10 overflow-y-auto">
-          <div className="border-b border-[rgba(238,240,245,0.08)] pb-4">
+        {/* Right Column: State Inspector & Block Properties */}
+        <aside className="w-56 shrink-0 border-l border-[rgba(238,240,245,0.08)] bg-[#07080d] p-3.5 flex flex-col z-10 overflow-y-auto">
+          <div className="border-b border-[rgba(238,240,245,0.08)] pb-3.5">
             <div className="flex items-center justify-between text-xs">
-              <span className="text-[#7a8296]">Memory</span>
-              {executionReport && (
-                <span className="font-mono text-[11px] text-[#a3a9b8]">Step {activeStep?.step || 0}</span>
+              <span className="font-medium text-[#7a8296]">Runtime Memory</span>
+              {activeStep && (
+                <span className="font-mono text-[10px] text-[#38bdf8]">Step {activeStep.step}</span>
               )}
             </div>
 
@@ -711,42 +966,19 @@ export function GraphEditor({ task, token, onBack }) {
                   .map(([varName, val]) => (
                     <div key={varName} className="flex items-center justify-between">
                       <span className="text-[#7a8296]">{varName}:</span>
-                      <span className="text-[#eef0f5]">{JSON.stringify(val)}</span>
+                      <span className="text-[#eef0f5] font-medium">{JSON.stringify(val)}</span>
                     </div>
                   ))
               ) : (
-                <p className="text-[#7a8296] text-[11px]">Run tests to inspect variables.</p>
+                <p className="text-[#7a8296] text-[11px]">Run tests to inspect live variable values.</p>
               )}
             </div>
-
-            {executionReport?.latestTrace && (
-              <div className="mt-2 flex items-center justify-between">
-                <button
-                  type="button"
-                  disabled={activeStepIdx <= 0}
-                  onClick={() => setActiveStepIdx((prev) => Math.max(0, prev - 1))}
-                  className="rounded border border-[rgba(238,240,245,0.08)] bg-[#11141c] px-2 py-0.5 text-xs text-[#a3a9b8] disabled:opacity-30"
-                >
-                  &larr; Prev
-                </button>
-                <span className="font-mono text-[11px] text-[#7a8296]">
-                  {activeStepIdx + 1} / {executionReport.latestTrace.length}
-                </span>
-                <button
-                  type="button"
-                  disabled={activeStepIdx >= executionReport.latestTrace.length - 1}
-                  onClick={() => setActiveStepIdx((prev) => Math.min(executionReport.latestTrace.length - 1, prev + 1))}
-                  className="rounded border border-[rgba(238,240,245,0.08)] bg-[#11141c] px-2 py-0.5 text-xs text-[#a3a9b8] disabled:opacity-30"
-                >
-                  Next &rarr;
-                </button>
-              </div>
-            )}
           </div>
 
+          {/* Selected Block Settings */}
           {selectedNode ? (
-            <div className="mt-4 space-y-3">
-              <span className="text-xs text-[#7a8296]">Block settings</span>
+            <div className="mt-3.5 space-y-2.5 text-xs">
+              <span className="font-medium text-[#7a8296]">Block Settings</span>
 
               {selectedNode.type === 'variable' && (
                 <>
@@ -833,7 +1065,7 @@ export function GraphEditor({ task, token, onBack }) {
                     </select>
                   </div>
                   <div>
-                    <label className="block text-[11px] text-[#7a8296] mb-1">Value / Expression</label>
+                    <label className="block text-[11px] text-[#7a8296] mb-1">Value expression</label>
                     <input
                       type="text"
                       value={selectedNode.expression || ''}
@@ -858,17 +1090,17 @@ export function GraphEditor({ task, token, onBack }) {
               )}
             </div>
           ) : (
-            <div className="mt-4 text-xs text-[#7a8296]">Select a block on the canvas to configure it.</div>
+            <div className="mt-3.5 text-xs text-[#7a8296]">Select a block to inspect its settings.</div>
           )}
         </aside>
 
-        {/* AI Tutor Drawer */}
+        {/* AI Tutor Drawer with Koog Socratic Reasoning */}
         {tutorOpen && (
-          <aside className="w-80 shrink-0 border-l border-[rgba(238,240,245,0.08)] bg-[#07080d] p-4 flex flex-col z-20 shadow-xl">
+          <aside className="w-80 shrink-0 border-l border-[rgba(238,240,245,0.08)] bg-[#07080d] p-4 flex flex-col z-20 shadow-2xl">
             <div className="flex items-center justify-between border-b border-[rgba(238,240,245,0.08)] pb-2.5">
               <div className="flex items-center gap-2">
                 <BrandMark className="h-3.5 w-3.5" />
-                <span className="text-xs font-medium text-[#eef0f5]">AI tutor</span>
+                <span className="text-xs font-medium text-[#eef0f5]">Socratic AI Tutor</span>
               </div>
               <button
                 type="button"
@@ -882,16 +1114,16 @@ export function GraphEditor({ task, token, onBack }) {
             {agentReasoningState && (
               <div className="mt-2.5 rounded-lg border border-[rgba(238,240,245,0.08)] bg-[#11141c] p-2.5 text-xs">
                 <div className="flex items-center justify-between text-[11px]">
-                  <span className="text-[#a3a9b8]">Scaffolding stage</span>
+                  <span className="text-[#38bdf8] font-mono">ADAPTIVE SCAFFOLDING</span>
                   <span className="font-mono text-[#7a8296]">
                     Level {agentReasoningState.scaffoldingLevel}/3
                   </span>
                 </div>
-                <p className="mt-1 text-[11px] text-[#7a8296] leading-relaxed">
+                <p className="mt-1 text-[11px] text-[#a3a9b8] leading-relaxed">
                   {agentReasoningState.agentThought}
                 </p>
                 {agentReasoningState.occurrenceCount > 0 && (
-                  <p className="mt-1.5 text-[10px] text-[#a3a9b8]">
+                  <p className="mt-1.5 text-[10px] text-amber-400 font-mono">
                     Recalled {agentReasoningState.occurrenceCount} prior occurrence(s) in episodic memory
                   </p>
                 )}
@@ -901,7 +1133,7 @@ export function GraphEditor({ task, token, onBack }) {
             <div className="flex-1 overflow-y-auto space-y-2 py-3 text-xs leading-relaxed">
               {tutorMessages.length === 0 && !tutorLoading && (
                 <p className="text-[#7a8296]">
-                  The AI tutor examines your graph and guides you step-by-step through test failures.
+                  The tutor examines your graph and guides you step-by-step through test failures.
                 </p>
               )}
 
@@ -914,7 +1146,7 @@ export function GraphEditor({ task, token, onBack }) {
                       : 'bg-[#1a1e28] text-[#a3a9b8]'
                   }`}
                 >
-                  <p className="text-[10px] text-[#7a8296] mb-1">
+                  <p className="text-[10px] text-[#7a8296] mb-1 font-mono uppercase">
                     {msg.role === 'ai' ? (msg.type === 'hint' ? 'Hint' : 'Question') : 'Your answer'}
                   </p>
                   <p>{msg.content}</p>

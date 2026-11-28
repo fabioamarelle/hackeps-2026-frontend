@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { Brand, Icon, UserIdenticon } from './Icons.jsx'
 import { GraphEditor } from './GraphEditor.jsx'
 import { TaskCreatorModal } from './TaskCreatorModal.jsx'
+import { CURATED_CHALLENGES } from '../services/curatedChallenges.js'
 import {
   createClass,
   joinClass,
@@ -16,6 +17,17 @@ function WorkspaceShell({ user, role, token, onLogout }) {
   const displayName = user?.full_name || user?.email || 'User'
 
   const [userDropdownOpen, setUserDropdownOpen] = useState(false)
+
+  // Solved tasks tracking in localStorage
+  const solvedStorageKey = `nudge_solved_${user?.id || user?.email || 'student'}`
+  const [solvedTaskIds, setSolvedTaskIds] = useState(() => {
+    try {
+      const saved = localStorage.getItem(solvedStorageKey)
+      return saved ? JSON.parse(saved) : []
+    } catch {
+      return []
+    }
+  })
 
   const storageKey = `nudge_classes_${user?.id || user?.email || 'guest'}`
   const [classes, setClasses] = useState(() => {
@@ -75,11 +87,18 @@ function WorkspaceShell({ user, role, token, onLogout }) {
     if (selectedClassId && token) {
       getClassTasks(token, selectedClassId)
         .then((data) => {
-          if (Array.isArray(data)) setTasks(data)
+          if (Array.isArray(data) && data.length > 0) {
+            setTasks(data)
+          } else {
+            // Provide curated challenges so classroom is never empty during demo
+            setTasks(CURATED_CHALLENGES)
+          }
         })
         .catch(() => {
-          setTasks([])
+          setTasks(CURATED_CHALLENGES)
         })
+    } else if (!token) {
+      setTasks(CURATED_CHALLENGES)
     }
   }, [selectedClassId, token])
 
@@ -208,6 +227,18 @@ function WorkspaceShell({ user, role, token, onLogout }) {
         task={activeTaskForEditor}
         token={token}
         onBack={() => setActiveTaskForEditor(null)}
+        onSolved={() => {
+          if (activeTaskForEditor?.id) {
+            setSolvedTaskIds((prev) => {
+              if (prev.includes(activeTaskForEditor.id)) return prev
+              const updated = [...prev, activeTaskForEditor.id]
+              try {
+                localStorage.setItem(solvedStorageKey, JSON.stringify(updated))
+              } catch {}
+              return updated
+            })
+          }
+        }}
       />
     )
   }
@@ -387,13 +418,20 @@ function WorkspaceShell({ user, role, token, onLogout }) {
                         className="grid grid-cols-12 items-center gap-4 px-5 py-3 hover:bg-[#1a1e28]/50 transition-colors"
                       >
                         <div className="col-span-6 sm:col-span-5">
-                          <button
-                            type="button"
-                            onClick={() => setActiveTaskForEditor(t)}
-                            className="text-left text-xs font-medium text-[#eef0f5] hover:underline"
-                          >
-                            {t.title}
-                          </button>
+                          <div className="flex items-center gap-2">
+                            {solvedTaskIds.includes(t.id) && (
+                              <span className="flex h-4 w-4 items-center justify-center rounded-full bg-emerald-500/20 text-emerald-400 shrink-0">
+                                <Icon name="check" className="h-2.5 w-2.5" />
+                              </span>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => setActiveTaskForEditor(t)}
+                              className="text-left text-xs font-medium text-[#eef0f5] hover:underline"
+                            >
+                              {t.title}
+                            </button>
+                          </div>
                           {t.description && (
                             <p className="mt-0.5 text-[11px] text-[#7a8296] line-clamp-1">
                               {t.description}
