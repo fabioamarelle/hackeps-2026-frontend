@@ -41,6 +41,7 @@ function WorkspaceShell({ user, role, token, onLogout }) {
 
   const [selectedClassId, setSelectedClassId] = useState(null)
   const [tasks, setTasks] = useState([])
+  const [tasksLoading, setTasksLoading] = useState(false)
   const [activeTaskForEditor, setActiveTaskForEditor] = useState(null)
   const [isTaskCreatorOpen, setIsTaskCreatorOpen] = useState(false)
   const [isAnalyticsOpen, setIsAnalyticsOpen] = useState(false)
@@ -86,6 +87,7 @@ function WorkspaceShell({ user, role, token, onLogout }) {
 
   useEffect(() => {
     if (selectedClassId && token) {
+      setTasksLoading(true)
       getClassTasks(token, selectedClassId)
         .then((data) => {
           if (Array.isArray(data)) {
@@ -97,8 +99,12 @@ function WorkspaceShell({ user, role, token, onLogout }) {
         .catch(() => {
           setTasks([])
         })
+        .finally(() => {
+          setTasksLoading(false)
+        })
     } else {
       setTasks([])
+      setTasksLoading(false)
     }
   }, [selectedClassId, token])
 
@@ -380,7 +386,12 @@ function WorkspaceShell({ user, role, token, onLogout }) {
                   <div className="col-span-3 sm:col-span-2 text-right">Action</div>
                 </div>
 
-                {filteredTasks.length === 0 ? (
+                {tasksLoading ? (
+                  <div className="p-10 flex flex-col items-center justify-center gap-2 text-xs text-[#7a8296]">
+                    <Icon name="spinner" className="h-5 w-5 animate-spin text-[#38bdf8]" />
+                    <span>Loading tasks...</span>
+                  </div>
+                ) : filteredTasks.length === 0 ? (
                   <div className="p-10 text-center text-xs text-[#7a8296]">
                     {selectedClassId
                       ? 'No tasks assigned in this class yet.'
@@ -595,7 +606,12 @@ function WorkspaceShell({ user, role, token, onLogout }) {
                 </div>
 
                 <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  {tasks.length === 0 ? (
+                  {tasksLoading ? (
+                    <div className="surface-card col-span-2 rounded-xl p-8 flex flex-col items-center justify-center gap-2 text-xs text-[#7a8296]">
+                      <Icon name="spinner" className="h-5 w-5 animate-spin text-[#38bdf8]" />
+                      <span>Loading classroom tasks...</span>
+                    </div>
+                  ) : tasks.length === 0 ? (
                     <div className="surface-card col-span-2 rounded-xl p-8 text-center text-xs text-[#7a8296]">
                       No tasks assigned yet.
                     </div>

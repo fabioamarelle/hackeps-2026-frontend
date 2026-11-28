@@ -143,6 +143,8 @@ export function GraphEditor({ task, token, onBack, onSolved }) {
 
   // Interactive Wiring State
   const [activeWiring, setActiveWiring] = useState(null)
+  const [activeTab, setActiveTab] = useState('tests') // 'library' | 'tests'
+  const [selectedTestCaseIdx, setSelectedTestCaseIdx] = useState(0)
 
   // Execution Report & Stepper
   const [executionReport, setExecutionReport] = useState(null)
@@ -525,31 +527,120 @@ export function GraphEditor({ task, token, onBack, onSolved }) {
             )}
           </div>
 
-          <div className="mt-3.5 flex-1">
-            <div className="flex items-center justify-between mb-2">
-              <span className="text-xs font-medium text-[#7a8296]">Block Library</span>
-              <span className="text-[10px] text-[#7a8296]">Click to add</span>
-            </div>
-            <div className="space-y-1">
-              {Object.entries(NODE_CONFIGS).map(([type, cfg]) => (
-                <button
-                  key={type}
-                  type="button"
-                  onClick={() => handleAddNode(type)}
-                  className="w-full rounded-lg px-2.5 py-1.5 text-left transition-colors flex items-center justify-between hover:bg-[#11141c] border border-transparent hover:border-[rgba(238,240,245,0.08)]"
-                >
-                  <div className="flex items-center gap-2">
-                    <span
-                      className="h-1.5 w-1.5 rounded-full"
-                      style={{ backgroundColor: cfg.dotColor }}
-                    />
-                    <span className="text-xs text-[#eef0f5]">{cfg.title}</span>
-                  </div>
-                  <span className="text-xs text-[#7a8296]">+</span>
-                </button>
-              ))}
-            </div>
+          {/* Tabs: Tests vs Library */}
+          <div className="mt-3 flex border-b border-[rgba(238,240,245,0.08)]">
+            <button
+              type="button"
+              onClick={() => setActiveTab('tests')}
+              className={`flex-1 pb-2 text-center text-xs font-medium transition-colors ${
+                activeTab === 'tests'
+                  ? 'border-b-2 border-[#eef0f5] text-[#eef0f5]'
+                  : 'text-[#7a8296] hover:text-[#eef0f5]'
+              }`}
+            >
+              Test cases ({task?.test_cases?.length || 3})
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('library')}
+              className={`flex-1 pb-2 text-center text-xs font-medium transition-colors ${
+                activeTab === 'library'
+                  ? 'border-b-2 border-[#eef0f5] text-[#eef0f5]'
+                  : 'text-[#7a8296] hover:text-[#eef0f5]'
+              }`}
+            >
+              Blocks
+            </button>
           </div>
+
+          {activeTab === 'tests' ? (
+            <div className="mt-3 flex-1 space-y-2 overflow-y-auto">
+              <span className="text-[11px] font-medium text-[#7a8296]">Validation Suite</span>
+              {((task?.test_cases && task.test_cases.length > 0)
+                ? task.test_cases
+                : [
+                    { input: { items: [1, 2, 3] }, expected_output: 3 },
+                    { input: { items: [10, 20, 30, 40] }, expected_output: 4 },
+                    { input: { items: [] }, expected_output: 0 },
+                  ]
+              ).map((tc, idx) => {
+                const res = executionReport?.results?.[idx]
+                const inputItems = tc.input?.items ?? tc.input
+                const expected = tc.expected_output ?? tc.expected
+
+                return (
+                  <div
+                    key={idx}
+                    className={`rounded-lg border p-2 text-xs transition-colors ${
+                      res
+                        ? res.passed
+                          ? 'border-emerald-500/30 bg-emerald-950/20'
+                          : 'border-rose-500/30 bg-rose-950/20'
+                        : 'border-[rgba(238,240,245,0.08)] bg-[#11141c]'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between font-mono text-[11px]">
+                      <span className="font-semibold text-[#eef0f5]">Test #{idx + 1}</span>
+                      {res && (
+                        <span
+                          className={`rounded px-1.5 py-0.2 font-mono text-[10px] ${
+                            res.passed ? 'bg-emerald-500/20 text-emerald-400' : 'bg-rose-500/20 text-rose-400'
+                          }`}
+                        >
+                          {res.passed ? 'PASSED' : 'FAILED'}
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="mt-1.5 space-y-1 font-mono text-[11px]">
+                      <div className="flex items-start justify-between">
+                        <span className="text-[#7a8296]">Input:</span>
+                        <span className="text-[#a3a9b8] truncate max-w-[120px]">
+                          {JSON.stringify(inputItems)}
+                        </span>
+                      </div>
+                      <div className="flex items-start justify-between">
+                        <span className="text-[#7a8296]">Expected:</span>
+                        <span className="text-[#eef0f5]">{JSON.stringify(expected)}</span>
+                      </div>
+                      {res && !res.passed && (
+                        <div className="flex items-start justify-between text-rose-300">
+                          <span>Output:</span>
+                          <span>{res.actual !== null ? JSON.stringify(res.actual) : 'Error'}</span>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          ) : (
+            <div className="mt-3.5 flex-1">
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-xs font-medium text-[#7a8296]">Block Library</span>
+                <span className="text-[10px] text-[#7a8296]">Click to add</span>
+              </div>
+              <div className="space-y-1">
+                {Object.entries(NODE_CONFIGS).map(([type, cfg]) => (
+                  <button
+                    key={type}
+                    type="button"
+                    onClick={() => handleAddNode(type)}
+                    className="w-full rounded-lg px-2.5 py-1.5 text-left transition-colors flex items-center justify-between hover:bg-[#11141c] border border-transparent hover:border-[rgba(238,240,245,0.08)]"
+                  >
+                    <div className="flex items-center gap-2">
+                      <span
+                        className="h-1.5 w-1.5 rounded-full"
+                        style={{ backgroundColor: cfg.dotColor }}
+                      />
+                      <span className="text-xs text-[#eef0f5]">{cfg.title}</span>
+                    </div>
+                    <span className="text-xs text-[#7a8296]">+</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
         </aside>
 
         {/* Center: Infinite Canvas */}
@@ -648,9 +739,27 @@ export function GraphEditor({ task, token, onBack, onSolved }) {
                   const x2 = toN.x
                   const y2 = toN.y + 32
 
-                  // Smooth cubic bezier control points
-                  const dx = Math.max(45, Math.abs(x2 - x1) * 0.45)
-                  const pathData = `M ${x1} ${y1} C ${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2} ${y2}`
+                  // Calculate routing path:
+                  // 1. Forward flow (toN is to the right of fromN) -> elegant horizontal S-curve
+                  // 2. Loopback / repeat flow (toN is to the left of fromN) -> routes smoothly around blocks without cutting across them
+                  let pathData
+                  const isBackward = x2 < x1 + 30
+
+                  if (isBackward) {
+                    // Loopback routing: exit right, loop down or up, enter from left
+                    const loopDrop = y2 >= y1 ? 40 : -40
+                    const rightMargin = Math.max(x1 + 35, x1 + (x1 - x2) * 0.1)
+                    const leftMargin = Math.min(x2 - 35, x2 - (x1 - x2) * 0.1)
+                    const midY = Math.max(fromN.y + 120, toN.y + 120) + 20
+
+                    // Smooth multi-segment cubic bezier curve
+                    pathData = `M ${x1} ${y1} C ${rightMargin} ${y1}, ${rightMargin} ${midY}, ${(x1 + x2) / 2} ${midY} C ${leftMargin} ${midY}, ${leftMargin} ${y2}, ${x2} ${y2}`
+                  } else {
+                    // Forward flow: Adaptive cubic bezier control points based on distance
+                    const distance = x2 - x1
+                    const dx = Math.min(Math.max(distance * 0.5, 40), 160)
+                    pathData = `M ${x1} ${y1} C ${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2} ${y2}`
+                  }
 
                   const isLoopBody = c.fromPort === 'body'
                   const isFalse = c.fromPort === 'false'
