@@ -4,7 +4,7 @@ import React from 'react'
  * Architectural N logo mark from the provided image:
  * Left vertical pillar, center angled diagonal blade, right vertical pillar.
  */
-export function BrandMark({ className = 'h-5 w-5', inverted = false }) {
+export function BrandMark({ className = 'h-6 w-6', inverted = false }) {
   const fill = inverted ? '#0b0d12' : '#ffffff'
   return (
     <svg
@@ -42,6 +42,36 @@ const iconPaths = {
       <path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z" />
     </>
   ),
+  student: (
+    <>
+      <path d="M22 10v6M2 10l10-5 10 5-10 5z" />
+      <path d="M6 12v5c0 2 2.7 3.5 6 3.5s6-1.5 6-3.5v-5" />
+    </>
+  ),
+  teacher: (
+    <>
+      <rect width="18" height="12" x="3" y="3" rx="2" />
+      <path d="M9 15v2m6-2v2m-9 4h12" />
+      <circle cx="9" cy="8" r="1.5" />
+      <path d="M12 9h3" />
+    </>
+  ),
+  check: <path d="M20 6 9 17l-5-5" />,
+  play: <polygon points="6 3 20 12 6 21 6 3" />,
+  user: (
+    <>
+      <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
+      <circle cx="12" cy="7" r="4" />
+    </>
+  ),
+  logout: (
+    <>
+      <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+      <polyline points="16 17 21 12 16 7" />
+      <line x1="21" y1="12" x2="9" y2="12" />
+    </>
+  ),
+  chevronDown: <polyline points="6 9 12 15 18 9" />,
 }
 
 export function Icon({ name, className = 'h-4 w-4' }) {
@@ -61,13 +91,62 @@ export function Icon({ name, className = 'h-4 w-4' }) {
   )
 }
 
-export function Brand() {
+/**
+ * Deterministic identicon avatar generated from email / user ID.
+ */
+export function UserIdenticon({ seed = 'user', size = 32, className = '' }) {
+  let hash = 0
+  for (let i = 0; i < seed.length; i++) {
+    hash = seed.charCodeAt(i) + ((hash << 5) - hash)
+  }
+
+  // Restrained architectural palette
+  const colors = ['#38bdf8', '#818cf8', '#34d399', '#fbbf24', '#f472b6', '#a78bfa']
+  const color1 = colors[Math.abs(hash) % colors.length]
+  const color2 = colors[Math.abs(hash >> 3) % colors.length]
+
   return (
-    <a href="/" className="inline-flex items-center gap-3" aria-label="Nudge home">
-      <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-[rgba(238,240,245,0.08)] bg-[#11141c]">
-        <BrandMark className="h-4 w-4" />
+    <div
+      style={{ width: size, height: size }}
+      className={`relative overflow-hidden rounded-full border border-[rgba(237,237,237,0.12)] bg-[#11141c] flex items-center justify-center shrink-0 ${className}`}
+    >
+      <svg viewBox="0 0 32 32" className="w-full h-full">
+        <circle cx="16" cy="16" r="16" fill="#141722" />
+        <circle
+          cx={10 + (Math.abs(hash) % 12)}
+          cy={10 + (Math.abs(hash >> 2) % 12)}
+          r="8"
+          fill={color1}
+          opacity="0.3"
+        />
+        <circle
+          cx={16 + (Math.abs(hash >> 4) % 10)}
+          cy={16 + (Math.abs(hash >> 6) % 10)}
+          r="6"
+          fill={color2}
+          opacity="0.4"
+        />
+        <rect
+          x="12"
+          y="12"
+          width="8"
+          height="8"
+          transform={`rotate(${Math.abs(hash) % 45} 16 16)`}
+          fill={color1}
+          opacity="0.75"
+        />
+      </svg>
+    </div>
+  )
+}
+
+export function Brand({ large = false }) {
+  return (
+    <a href="/" className="inline-flex items-center gap-3.5" aria-label="Nudge home">
+      <span className={`flex ${large ? 'h-11 w-11' : 'h-9 w-9'} items-center justify-center rounded-xl border border-[rgba(238,240,245,0.08)] bg-[#11141c]`}>
+        <BrandMark className={large ? 'h-6 w-6' : 'h-5 w-5'} />
       </span>
-      <span className="text-sm font-semibold tracking-tight text-[#eef0f5]">
+      <span className={`${large ? 'text-xl' : 'text-sm'} font-semibold tracking-tight text-[#eef0f5]`}>
         Nudge
       </span>
     </a>

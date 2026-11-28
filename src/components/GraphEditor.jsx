@@ -68,8 +68,18 @@ export const NODE_CONFIGS = {
 }
 
 export function GraphEditor({ task, token, onBack }) {
-  // Use task's starter_graph if available, otherwise clean default
+  const storageKey = `nudge_graph_state_${task?.id || 'scratch'}`
+
+  // Use saved state if available, otherwise task's starter_graph, otherwise clean default
   const [nodes, setNodes] = useState(() => {
+    try {
+      const saved = localStorage.getItem(`${storageKey}_nodes`)
+      if (saved) {
+        const parsed = JSON.parse(saved)
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed
+      }
+    } catch {}
+
     if (task?.starter_graph?.nodes && Array.isArray(task.starter_graph.nodes) && task.starter_graph.nodes.length > 0) {
       return task.starter_graph.nodes.map((n) => ({
         ...n,
@@ -86,6 +96,14 @@ export function GraphEditor({ task, token, onBack }) {
   })
 
   const [connections, setConnections] = useState(() => {
+    try {
+      const saved = localStorage.getItem(`${storageKey}_conns`)
+      if (saved) {
+        const parsed = JSON.parse(saved)
+        if (Array.isArray(parsed)) return parsed
+      }
+    } catch {}
+
     if (task?.starter_graph?.edges && Array.isArray(task.starter_graph.edges) && task.starter_graph.edges.length > 0) {
       return task.starter_graph.edges.map((e, i) => ({
         id: e.id || `c_${i}`,
@@ -102,6 +120,19 @@ export function GraphEditor({ task, token, onBack }) {
       { id: 'c5', fromNode: 'node_loop', fromPort: 'completed', toNode: 'node_out' },
     ]
   })
+
+  // Persist nodes and connections on change
+  useEffect(() => {
+    try {
+      localStorage.setItem(`${storageKey}_nodes`, JSON.stringify(nodes))
+    } catch {}
+  }, [nodes, storageKey])
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(`${storageKey}_conns`, JSON.stringify(connections))
+    } catch {}
+  }, [connections, storageKey])
 
   // Infinite Draggable Canvas Pan & Zoom State
   const [pan, setPan] = useState({ x: 0, y: 0 })
@@ -159,6 +190,7 @@ export function GraphEditor({ task, token, onBack }) {
     const newNode = {
       id,
       type,
+      isStart: type === 'start',
       x: spawnX + Math.random() * 40,
       y: spawnY + Math.random() * 40,
       varName: type === 'variable' ? 'total' : undefined,
@@ -364,31 +396,10 @@ export function GraphEditor({ task, token, onBack }) {
         </div>
 
         <div className="flex items-center gap-2">
-          {/* Zoom controls */}
-          <div className="flex items-center rounded border border-[rgba(237,237,237,0.08)] bg-[#10121a] text-[11px] font-mono text-[#85858b]">
-            <button
-              type="button"
-              onClick={() => setZoom((z) => Math.max(0.4, z - 0.1))}
-              className="px-2 py-1 hover:text-white"
-            >
-              &minus;
-            </button>
-            <span className="px-1 text-[#ededed]">{Math.round(zoom * 100)}%</span>
-            <button
-              type="button"
-              onClick={() => setZoom((z) => Math.min(2.0, z + 0.1))}
-              className="px-2 py-1 hover:text-white"
-            >
-              +
-            </button>
-            <button
-              type="button"
-              onClick={handleResetView}
-              className="border-l border-[rgba(237,237,237,0.08)] px-2 py-1 text-[10px] text-[#a1a1a6] hover:text-white"
-            >
-              Reset
-            </button>
-          </div>
+          {/* Subtle Canvas Hint */}
+          <span className="font-mono text-[10px] text-[#85858b] hidden sm:inline mr-2">
+            Ctrl + Scroll to zoom &bull; Drag to pan
+          </span>
 
           <button
             type="button"
@@ -434,24 +445,22 @@ export function GraphEditor({ task, token, onBack }) {
           <div className="mt-4 flex-1">
             <span className="font-mono text-[10px] uppercase text-[#85858b]">Block Library</span>
             <div className="mt-2 space-y-1.5">
-              {Object.entries(NODE_CONFIGS)
-                .filter(([type]) => type !== 'start')
-                .map(([type, cfg]) => (
-                  <button
-                    key={type}
-                    type="button"
-                    onClick={() => handleAddNode(type)}
-                    className="surface-card surface-card-hover w-full rounded-lg p-2.5 text-left transition-colors flex items-center justify-between"
-                  >
-                    <div>
-                      <span className="font-mono text-[9px] text-[#85858b] tracking-wider uppercase">
-                        {cfg.category}
-                      </span>
-                      <p className="text-xs font-medium text-[#ededed]">{cfg.title}</p>
-                    </div>
-                    <span className="text-xs text-[#85858b] hover:text-white">+</span>
-                  </button>
-                ))}
+              {Object.entries(NODE_CONFIGS).map(([type, cfg]) => (
+                <button
+                  key={type}
+                  type="button"
+                  onClick={() => handleAddNode(type)}
+                  className="surface-card surface-card-hover w-full rounded-lg p-2.5 text-left transition-colors flex items-center justify-between"
+                >
+                  <div>
+                    <span className="font-mono text-[9px] text-[#85858b] tracking-wider uppercase">
+                      {cfg.category}
+                    </span>
+                    <p className="text-xs font-medium text-[#ededed]">{cfg.title}</p>
+                  </div>
+                  <span className="text-xs text-[#85858b] hover:text-white">+</span>
+                </button>
+              ))}
             </div>
           </div>
         </aside>
