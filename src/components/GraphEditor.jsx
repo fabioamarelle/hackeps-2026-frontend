@@ -413,13 +413,16 @@ export function GraphEditor({ task, token, onBack, onSolved }) {
     setIsPanning(false)
   }
 
+  const effectiveTestCases = (task?.test_cases && Array.isArray(task.test_cases) && task.test_cases.length > 0)
+    ? task.test_cases
+    : [
+        { input: { items: [1, 2, 3] }, expected_output: 3 },
+        { input: { items: [10, 20, 30, 40] }, expected_output: 4 },
+        { input: { items: [] }, expected_output: 0 },
+      ]
+
   function handleRun() {
-    const testCases = task?.test_cases || [
-      { input: { items: [1, 2, 3] }, expected_output: 3 },
-      { input: { items: [10, 20, 30, 40] }, expected_output: 4 },
-      { input: { items: [] }, expected_output: 0 },
-    ]
-    const report = runTestSuite(nodes, connections, testCases)
+    const report = runTestSuite(nodes, connections, effectiveTestCases)
     setExecutionReport(report)
     setActiveStepIdx(0) // Start from step 0 for playback
     setIsPlaying(true)
@@ -609,7 +612,7 @@ export function GraphEditor({ task, token, onBack, onSolved }) {
                   : 'text-[#7a8296] hover:text-[#eef0f5]'
               }`}
             >
-              Test cases ({task?.test_cases?.length || 3})
+              Test cases ({effectiveTestCases.length})
             </button>
             <button
               type="button"
@@ -627,14 +630,7 @@ export function GraphEditor({ task, token, onBack, onSolved }) {
           {activeTab === 'tests' ? (
             <div className="mt-3 flex-1 space-y-2 overflow-y-auto">
               <span className="text-[11px] font-medium text-[#7a8296]">Validation Suite</span>
-              {((task?.test_cases && task.test_cases.length > 0)
-                ? task.test_cases
-                : [
-                    { input: { items: [1, 2, 3] }, expected_output: 3 },
-                    { input: { items: [10, 20, 30, 40] }, expected_output: 4 },
-                    { input: { items: [] }, expected_output: 0 },
-                  ]
-              ).map((tc, idx) => {
+              {effectiveTestCases.map((tc, idx) => {
                 const res = executionReport?.results?.[idx]
                 const inputItems = tc.input?.items ?? tc.input
                 const expected = tc.expected_output ?? tc.expected
