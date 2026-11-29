@@ -776,7 +776,7 @@ export function GraphEditor({ task, token, onBack, onSolved }) {
                   style={{
                     transform: `translate(${node.x}px, ${node.y}px)`,
                   }}
-                  className={`pointer-events-auto absolute w-56 rounded-lg border transition-shadow z-10 ${
+                  className={`pointer-events-auto absolute w-60 rounded-lg border transition-shadow z-10 box-border overflow-hidden ${
                     isActive
                       ? 'border-[#38bdf8] ring-2 ring-[#38bdf8]/30 bg-[#141b2b]'
                       : isSelected
@@ -808,48 +808,48 @@ export function GraphEditor({ task, token, onBack, onSolved }) {
                   </div>
 
                   {/* Low-Code Natural Language Description */}
-                  <div className="p-3 text-xs leading-relaxed space-y-1">
+                  <div className="p-3 text-xs leading-relaxed space-y-1.5 w-full box-border">
                     {node.type === 'start' && (
                       <p className="text-[11px] text-[#7a8296]">Workflow begins here</p>
                     )}
 
                     {node.type === 'variable' && (
-                      <div className="space-y-1.5">
-                        <div className="flex items-center gap-1.5">
-                          <span className="text-[11px] text-[#7a8296]">var:</span>
+                      <div className="space-y-1.5 w-full">
+                        <div className="flex items-center gap-1.5 w-full">
+                          <span className="text-[11px] text-[#7a8296] w-7 shrink-0 font-mono">var:</span>
                           <input
                             type="text"
                             value={node.varName ?? ''}
-                            placeholder="name (e.g. total)"
+                            placeholder="total"
                             onPointerDown={(e) => e.stopPropagation()}
                             onMouseDown={(e) => e.stopPropagation()}
                             onClick={(e) => e.stopPropagation()}
                             onKeyDown={(e) => e.stopPropagation()}
                             onChange={(e) => updateNodeField(node.id, { varName: e.target.value })}
-                            className="input-field flex-1 rounded px-1.5 py-0.5 font-mono text-xs text-[#eef0f5] bg-[#07080d]"
+                            className="input-field min-w-0 flex-1 rounded px-2 py-0.5 font-mono text-xs text-[#eef0f5] bg-[#07080d]"
                           />
                         </div>
-                        <div className="flex items-center gap-1.5">
-                          <span className="text-[11px] text-[#7a8296]">=</span>
+                        <div className="flex items-center gap-1.5 w-full">
+                          <span className="text-[11px] text-[#7a8296] w-7 shrink-0 font-mono text-center">=</span>
                           <input
                             type="text"
                             value={node.initialValue ?? ''}
-                            placeholder="value (e.g. 0)"
+                            placeholder="0"
                             onPointerDown={(e) => e.stopPropagation()}
                             onMouseDown={(e) => e.stopPropagation()}
                             onClick={(e) => e.stopPropagation()}
                             onKeyDown={(e) => e.stopPropagation()}
                             onChange={(e) => updateNodeField(node.id, { initialValue: e.target.value })}
-                            className="input-field flex-1 rounded px-1.5 py-0.5 font-mono text-xs text-[#eef0f5] bg-[#07080d]"
+                            className="input-field min-w-0 flex-1 rounded px-2 py-0.5 font-mono text-xs text-[#eef0f5] bg-[#07080d]"
                           />
                         </div>
                       </div>
                     )}
 
                     {node.type === 'loop' && (
-                      <div className="space-y-1.5">
-                        <div className="flex items-center gap-1.5">
-                          <span className="text-[11px] text-[#7a8296]">item:</span>
+                      <div className="space-y-1.5 w-full">
+                        <div className="flex items-center gap-1.5 w-full">
+                          <span className="text-[11px] text-[#7a8296] w-8 shrink-0 font-mono">item:</span>
                           <input
                             type="text"
                             value={node.iteratorVar ?? ''}
@@ -859,11 +859,11 @@ export function GraphEditor({ task, token, onBack, onSolved }) {
                             onClick={(e) => e.stopPropagation()}
                             onKeyDown={(e) => e.stopPropagation()}
                             onChange={(e) => updateNodeField(node.id, { iteratorVar: e.target.value })}
-                            className="input-field flex-1 rounded px-1.5 py-0.5 font-mono text-xs text-[#eef0f5] bg-[#07080d]"
+                            className="input-field min-w-0 flex-1 rounded px-2 py-0.5 font-mono text-xs text-[#eef0f5] bg-[#07080d]"
                           />
                         </div>
-                        <div className="flex items-center gap-1.5">
-                          <span className="text-[11px] text-[#7a8296]">in:</span>
+                        <div className="flex items-center gap-1.5 w-full">
+                          <span className="text-[11px] text-[#7a8296] w-8 shrink-0 font-mono text-center">in:</span>
                           <input
                             type="text"
                             value={node.collection ?? ''}
@@ -873,15 +873,15 @@ export function GraphEditor({ task, token, onBack, onSolved }) {
                             onClick={(e) => e.stopPropagation()}
                             onKeyDown={(e) => e.stopPropagation()}
                             onChange={(e) => updateNodeField(node.id, { collection: e.target.value })}
-                            className="input-field flex-1 rounded px-1.5 py-0.5 font-mono text-xs text-[#eef0f5] bg-[#07080d]"
+                            className="input-field min-w-0 flex-1 rounded px-2 py-0.5 font-mono text-xs text-[#eef0f5] bg-[#07080d]"
                           />
                         </div>
                       </div>
                     )}
 
                     {node.type === 'condition' && (
-                      <div className="flex items-center gap-1.5">
-                        <span className="text-[11px] text-[#7a8296]">if:</span>
+                      <div className="flex items-center gap-1.5 w-full">
+                        <span className="text-[11px] text-[#7a8296] w-5 shrink-0 font-mono">if:</span>
                         <input
                           type="text"
                           value={node.condition ?? ''}
@@ -891,14 +891,14 @@ export function GraphEditor({ task, token, onBack, onSolved }) {
                           onClick={(e) => e.stopPropagation()}
                           onKeyDown={(e) => e.stopPropagation()}
                           onChange={(e) => updateNodeField(node.id, { condition: e.target.value })}
-                          className="input-field flex-1 rounded px-1.5 py-0.5 font-mono text-xs text-[#eef0f5] bg-[#07080d]"
+                          className="input-field min-w-0 flex-1 rounded px-2 py-0.5 font-mono text-xs text-[#eef0f5] bg-[#07080d]"
                         />
                       </div>
                     )}
 
                     {node.type === 'operation' && (
-                      <div className="space-y-1.5">
-                        <div className="flex items-center gap-1.5 min-w-0">
+                      <div className="space-y-1.5 w-full">
+                        <div className="flex items-center gap-1.5 w-full min-w-0">
                           <input
                             type="text"
                             value={node.targetVar ?? ''}
@@ -940,8 +940,8 @@ export function GraphEditor({ task, token, onBack, onSolved }) {
                     )}
 
                     {node.type === 'output' && (
-                      <div className="flex items-center gap-1.5">
-                        <span className="text-[11px] text-[#7a8296]">return:</span>
+                      <div className="flex items-center gap-1.5 w-full">
+                        <span className="text-[11px] text-[#7a8296] shrink-0 font-mono">return:</span>
                         <input
                           type="text"
                           value={node.expression ?? ''}
@@ -951,7 +951,7 @@ export function GraphEditor({ task, token, onBack, onSolved }) {
                           onClick={(e) => e.stopPropagation()}
                           onKeyDown={(e) => e.stopPropagation()}
                           onChange={(e) => updateNodeField(node.id, { expression: e.target.value })}
-                          className="input-field flex-1 rounded px-1.5 py-0.5 font-mono text-xs text-[#eef0f5] bg-[#07080d]"
+                          className="input-field min-w-0 flex-1 rounded px-2 py-0.5 font-mono text-xs text-[#eef0f5] bg-[#07080d]"
                         />
                       </div>
                     )}
@@ -1053,8 +1053,8 @@ export function GraphEditor({ task, token, onBack, onSolved }) {
                   const portIdx = fromCfg.outputs.findIndex((p) => p.id === c.fromPort)
                   const portOffset = portIdx >= 0 ? 50 + portIdx * 24 : 50
 
-                  // Output port on right side (x + 224), Input target on left side (x)
-                  const x1 = fromN.x + 224
+                  // Output port on right side (x + 240), Input target on left side (x)
+                  const x1 = fromN.x + 240
                   const y1 = fromN.y + portOffset
                   const x2 = toN.x
                   const y2 = toN.y + 32
