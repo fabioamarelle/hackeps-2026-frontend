@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Brand, Icon } from '../components/Icons.jsx'
-import { MercuryCanvas } from '../components/MercuryCanvas.jsx'
+import { DottedFluidCanvas } from '../components/DottedFluidCanvas.jsx'
 import { loginUser, signupUser } from '../services/api.js'
 
 function LoginPage({ onLoginSuccess }) {
@@ -53,13 +53,12 @@ function LoginPage({ onLoginSuccess }) {
 
   return (
     <div className="relative min-h-screen bg-[#07090e] text-[#eef0f5] overflow-hidden selection:bg-[#38bdf8]/30">
-      {/* Interactive Mercury Liquid Droplets Physics Background */}
-      <div className="absolute inset-0 pointer-events-auto z-0 opacity-80">
-        <MercuryCanvas />
+      {/* Interactive Dotted Fluid Vector Field Background */}
+      <div className="absolute inset-0 pointer-events-auto z-0 opacity-70">
+        <DottedFluidCanvas />
       </div>
 
-      <div className="pointer-events-none absolute inset-0 bg-subtle-grid opacity-40 z-0" />
-      <div className="pointer-events-none absolute inset-0 bg-radial-gradient from-transparent via-[#07090e]/40 to-[#07090e] z-0" />
+      <div className="pointer-events-none absolute inset-0 bg-radial-gradient from-transparent via-[#07090e]/30 to-[#07090e] z-0" />
 
       <div className="relative z-10 mx-auto flex min-h-screen max-w-6xl flex-col px-6 sm:px-10 lg:px-12 pointer-events-none">
         {/* Navigation */}
@@ -75,7 +74,7 @@ function LoginPage({ onLoginSuccess }) {
                 setIsSignup(!isSignup)
                 setError('')
               }}
-              className="rounded-lg border border-[rgba(238,240,245,0.08)] bg-[#11141c]/80 backdrop-blur px-3.5 py-1.5 text-xs text-[#eef0f5] hover:border-[rgba(238,240,245,0.18)]"
+              className="rounded-lg border border-[rgba(238,240,245,0.08)] bg-[#11141c]/80 backdrop-blur px-3.5 py-1.5 text-xs text-[#eef0f5] hover:border-[rgba(238,240,245,0.18)] transition-colors"
             >
               {isSignup ? 'Sign in' : 'Create account'}
             </button>
@@ -85,12 +84,7 @@ function LoginPage({ onLoginSuccess }) {
         {/* Hero & Form */}
         <main className="grid flex-1 items-center gap-12 py-12 lg:grid-cols-12 lg:gap-16">
           <div className="lg:col-span-6 pointer-events-auto">
-            <div className="inline-flex items-center gap-2 rounded-full border border-[rgba(56,189,248,0.2)] bg-[rgba(56,189,248,0.06)] px-3 py-1 font-mono text-[11px] text-[#7dd3fc]">
-              <span className="h-1.5 w-1.5 rounded-full bg-[#38bdf8] animate-pulse" />
-              ENGINEERED RUNTIME & IDE
-            </div>
-
-            <h1 className="mt-5 text-4xl font-semibold tracking-tight text-[#eef0f5] sm:text-5xl leading-[1.08]">
+            <h1 className="text-4xl font-semibold tracking-tight text-[#eef0f5] sm:text-5xl leading-[1.08]">
               A spatial programming language built for comprehension.
             </h1>
 
