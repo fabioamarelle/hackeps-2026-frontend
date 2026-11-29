@@ -244,7 +244,7 @@ export function runTestSuite(nodes, connections, testCases = []) {
     const exec = executeGraph(nodes, connections, [1, 2, 3])
     return {
       allPassed: exec.success,
-      results: [{ input: [1, 2, 3], expected: 'N/A', actual: exec.result, passed: exec.success }],
+      results: [{ input: [1, 2, 3], expected: 'N/A', actual: exec.result, passed: exec.success, executionTrace: exec.executionTrace, finalVariables: exec.finalVariables }],
       summary: exec.success ? `Program returned: ${JSON.stringify(exec.result)}` : (exec.error || 'Output was null. Connect to an Output node.'),
       latestTrace: exec.executionTrace,
       finalVariables: exec.finalVariables,
@@ -254,8 +254,10 @@ export function runTestSuite(nodes, connections, testCases = []) {
   const results = []
   let allPassed = true
   let firstErrorMessage = ''
-  let latestTrace = []
-  let finalVariables = {}
+  let firstFailTrace = null
+  let firstFailVars = null
+  let firstTrace = null
+  let firstVars = null
 
   for (let i = 0; i < testCases.length; i++) {
     const tc = testCases[i]
@@ -266,18 +268,26 @@ export function runTestSuite(nodes, connections, testCases = []) {
     const expected = tc.expected_output ?? tc.expected
 
     const exec = executeGraph(nodes, connections, inputVal)
-    latestTrace = exec.executionTrace
-    finalVariables = exec.finalVariables
+    if (i === 0) {
+      firstTrace = exec.executionTrace
+      firstVars = exec.finalVariables
+    }
 
     if (!exec.success && exec.error) {
       allPassed = false
-      if (!firstErrorMessage) firstErrorMessage = exec.error
+      if (!firstErrorMessage) {
+        firstErrorMessage = exec.error
+        firstFailTrace = exec.executionTrace
+        firstFailVars = exec.finalVariables
+      }
       results.push({
         input: inputVal,
         expected,
         actual: null,
         error: exec.error,
         passed: false,
+        executionTrace: exec.executionTrace,
+        finalVariables: exec.finalVariables,
       })
       continue
     }
@@ -287,6 +297,8 @@ export function runTestSuite(nodes, connections, testCases = []) {
       allPassed = false
       if (!firstErrorMessage) {
         firstErrorMessage = `Test #${i + 1} failed: expected ${JSON.stringify(expected)}, got ${JSON.stringify(exec.result)}`
+        firstFailTrace = exec.executionTrace
+        firstFailVars = exec.finalVariables
       }
     }
 
@@ -295,8 +307,15 @@ export function runTestSuite(nodes, connections, testCases = []) {
       expected,
       actual: exec.result,
       passed,
+      executionTrace: exec.executionTrace,
+      finalVariables: exec.finalVariables,
     })
   }
+
+  // If a test failed, default debugger trace to the failing test case so student sees why it failed
+  // Otherwise use first test case (Test #1)
+  const defaultTrace = firstFailTrace || firstTrace || []
+  const defaultVars = firstFailVars || firstVars || {}
 
   return {
     allPassed,
@@ -304,7 +323,7 @@ export function runTestSuite(nodes, connections, testCases = []) {
     summary: allPassed
       ? `All ${testCases.length} test cases passed!`
       : firstErrorMessage || 'Some test cases failed.',
-    latestTrace,
-    finalVariables,
+    latestTrace: defaultTrace,
+    finalVariables: defaultVars,
   }
 }

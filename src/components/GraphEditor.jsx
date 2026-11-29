@@ -408,11 +408,17 @@ export function GraphEditor({ task, token, onBack, onSolved }) {
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [selectedWireId, selectedNodeId, nodes])
 
+  // Currently active trace for debugger playback (based on selectedTestCaseIdx)
+  const currentTestCaseTrace =
+    (executionReport?.results?.[selectedTestCaseIdx]?.executionTrace) ||
+    executionReport?.latestTrace ||
+    []
+
   // Playback timer for animated execution
   useEffect(() => {
     let timer = null
-    if (isPlaying && executionReport?.latestTrace) {
-      const traceLen = executionReport.latestTrace.length
+    if (isPlaying && currentTestCaseTrace.length > 0) {
+      const traceLen = currentTestCaseTrace.length
       timer = setInterval(() => {
         setActiveStepIdx((prev) => {
           if (prev === null || prev >= traceLen - 1) {
@@ -426,7 +432,7 @@ export function GraphEditor({ task, token, onBack, onSolved }) {
     return () => {
       if (timer) clearInterval(timer)
     }
-  }, [isPlaying, executionReport, playbackSpeed])
+  }, [isPlaying, currentTestCaseTrace, playbackSpeed])
 
   // Update Agent Reasoning State
   useEffect(() => {
@@ -612,6 +618,10 @@ export function GraphEditor({ task, token, onBack, onSolved }) {
   function handleRun() {
     const report = runTestSuite(nodes, connections, effectiveTestCases)
     setExecutionReport(report)
+    // If a test case is selected and has trace, default to that test case, or failing test
+    const firstFailIdx = report.results?.findIndex((r) => !r.passed)
+    const targetIdx = firstFailIdx >= 0 ? firstFailIdx : 0
+    setSelectedTestCaseIdx(targetIdx)
     setActiveStepIdx(0) // Start from step 0 for playback
     setIsPlaying(true)
 
@@ -702,13 +712,13 @@ export function GraphEditor({ task, token, onBack, onSolved }) {
   }
 
   const activeStep =
-    executionReport?.latestTrace && activeStepIdx !== null
-      ? executionReport.latestTrace[activeStepIdx]
+    currentTestCaseTrace.length > 0 && activeStepIdx !== null
+      ? currentTestCaseTrace[activeStepIdx]
       : null
 
   return (
     <div
-      className="relative flex h-screen flex-col bg-[#0b0d14] text-[#eef0f5] select-none overflow-hidden touch-none"
+      className="relative flex h-full h-[100dvh] max-h-[100dvh] w-full flex-col bg-[#0b0d14] text-[#eef0f5] select-none overflow-hidden touch-none fixed inset-0"
       onMouseMove={handlePointerMove}
       onMouseUp={handlePointerUp}
       onPointerMove={handlePointerMove}
@@ -891,25 +901,43 @@ export function GraphEditor({ task, token, onBack, onSolved }) {
 
             {activeTab === 'tests' ? (
               <div className="mt-3 flex-1 space-y-2 overflow-y-auto">
-                <span className="text-[11px] font-medium text-[#7a8296]">Validation Suite</span>
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-medium text-[#7a8296]">Validation Suite</span>
+                  <span className="text-[10px] text-[#7a8296]">Click to debug test</span>
+                </div>
                 {effectiveTestCases.map((tc, idx) => {
                   const res = executionReport?.results?.[idx]
                   const inputItems = tc.input?.items ?? tc.input
                   const expected = tc.expected_output ?? tc.expected
+                  const isSelectedForDebug = selectedTestCaseIdx === idx
 
                   return (
                     <div
                       key={idx}
-                      className={`rounded-lg border p-2 text-xs transition-colors ${
-                        res
+                      onClick={() => {
+                        setSelectedTestCaseIdx(idx)
+                        setActiveStepIdx(0)
+                        setIsPlaying(false)
+                      }}
+                      className={`rounded-lg border p-2 text-xs transition-colors cursor-pointer ${
+                        isSelectedForDebug
+                          ? 'ring-1 ring-[#38bdf8] border-[#38bdf8]/50 bg-[#141b2b]'
+                          : res
                           ? res.passed
-                            ? 'border-emerald-500/30 bg-emerald-950/20'
-                            : 'border-rose-500/30 bg-rose-950/20'
-                          : 'border-[rgba(238,240,245,0.08)] bg-[#11141c]'
+                            ? 'border-emerald-500/30 bg-emerald-950/20 hover:border-emerald-500/50'
+                            : 'border-rose-500/30 bg-rose-950/20 hover:border-rose-500/50'
+                          : 'border-[rgba(238,240,245,0.08)] bg-[#11141c] hover:border-[rgba(238,240,245,0.18)]'
                       }`}
                     >
                       <div className="flex items-center justify-between font-mono text-[11px]">
-                        <span className="font-semibold text-[#eef0f5]">Test #{idx + 1}</span>
+                        <div className="flex items-center gap-1.5">
+                          <span className="font-semibold text-[#eef0f5]">Test #{idx + 1}</span>
+                          {isSelectedForDebug && (
+                            <span className="text-[9px] text-[#38bdf8] font-sans font-medium uppercase px-1 rounded bg-[#38bdf8]/10">
+                              Active
+                            </span>
+                          )}
+                        </div>
                         {res && (
                           <span
                             className={`rounded px-1.5 py-0.2 font-mono text-[10px] ${
@@ -1493,6 +1521,25 @@ export function GraphEditor({ task, token, onBack, onSolved }) {
                   <span className="font-medium text-[#eef0f5]">
                     {executionReport.allPassed ? 'All test cases passed' : 'Tests failed'}
                   </span>
+                  {/* Test Case Indicator / Quick Selector */}
+                  <div className="ml-1 flex items-center gap-1 font-mono text-[10px] text-[#7a8296] bg-[#07080d] px-1.5 py-0.5 rounded border border-[rgba(238,240,245,0.06)]">
+                    <span>Test:</span>
+                    <select
+                      value={selectedTestCaseIdx}
+                      onChange={(e) => {
+                        setSelectedTestCaseIdx(Number(e.target.value))
+                        setActiveStepIdx(0)
+                        setIsPlaying(false)
+                      }}
+                      className="bg-transparent text-[#eef0f5] font-semibold outline-none cursor-pointer"
+                    >
+                      {effectiveTestCases.map((_, i) => (
+                        <option key={i} value={i} className="bg-[#11141c] text-[#eef0f5]">
+                          #{i + 1} {executionReport.results?.[i]?.passed ? '✓' : '✗'}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
                 </div>
 
                 {/* Animated Play / Pause / Step Controls */}
@@ -1518,15 +1565,15 @@ export function GraphEditor({ task, token, onBack, onSolved }) {
                   </button>
 
                   <span className="font-mono text-[11px] text-[#7a8296] px-1">
-                    {activeStepIdx !== null ? activeStepIdx + 1 : 0} / {executionReport.latestTrace?.length || 0}
+                    {activeStepIdx !== null ? activeStepIdx + 1 : 0} / {currentTestCaseTrace.length || 0}
                   </span>
 
                   <button
                     type="button"
-                    disabled={activeStepIdx >= (executionReport.latestTrace?.length || 1) - 1}
+                    disabled={activeStepIdx >= (currentTestCaseTrace.length || 1) - 1}
                     onClick={() => {
                       setIsPlaying(false)
-                      setActiveStepIdx((prev) => Math.min((executionReport.latestTrace?.length || 1) - 1, prev + 1))
+                      setActiveStepIdx((prev) => Math.min((currentTestCaseTrace.length || 1) - 1, prev + 1))
                     }}
                     className="rounded border border-[rgba(238,240,245,0.08)] bg-[#1a1e28] px-2 py-0.5 text-xs text-[#a3a9b8] disabled:opacity-30"
                   >
@@ -1801,29 +1848,61 @@ export function GraphEditor({ task, token, onBack, onSolved }) {
                 <p className="text-[11px] text-[#7a8296] animate-pulse">Analyzing graph...</p>
               )}
 
-              {tutorError && (
-                <p className="text-xs text-red-400">{tutorError}</p>
-              )}
+            {tutorError && (
+              <div className="rounded-lg border border-red-500/30 bg-red-950/20 p-2.5 text-xs text-red-300 space-y-2">
+                <p>{tutorError}</p>
+                {/* When graph or feedback changed, provide a 1-click button to refresh question without page reload */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPendingQuestion(null)
+                    setStudentAnswer('')
+                    setTutorError('')
+                    handleAskTutor()
+                  }}
+                  className="rounded border border-red-500/40 bg-red-900/30 px-2 py-1 text-[11px] text-red-200 hover:bg-red-800/40 transition-colors w-full text-center"
+                >
+                  Request new question for updated graph
+                </button>
+              </div>
+            )}
             </div>
 
             {pendingQuestion ? (
-              <div className="border-t border-[rgba(238,240,245,0.08)] pt-2.5">
-                <label className="block text-[11px] text-[#7a8296] mb-1">Answer to unlock hint:</label>
-                <textarea
-                  rows={2}
-                  value={studentAnswer}
-                  onChange={(e) => setStudentAnswer(e.target.value)}
-                  placeholder="Explain what happens here..."
-                  className="input-field w-full rounded p-2 text-xs"
-                />
-                <button
-                  type="button"
-                  onClick={handleUnlockHint}
-                  disabled={tutorLoading || !studentAnswer.trim()}
-                  className="btn-primary mt-2 w-full rounded py-1 text-xs disabled:opacity-50"
-                >
-                  Unlock hint
-                </button>
+              <div className="border-t border-[rgba(238,240,245,0.08)] pt-2.5 space-y-2">
+                <div>
+                  <label className="block text-[11px] text-[#7a8296] mb-1">Answer to unlock hint:</label>
+                  <textarea
+                    rows={2}
+                    value={studentAnswer}
+                    onChange={(e) => setStudentAnswer(e.target.value)}
+                    placeholder="Explain what happens here..."
+                    className="input-field w-full rounded p-2 text-xs"
+                  />
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={handleUnlockHint}
+                    disabled={tutorLoading || !studentAnswer.trim()}
+                    className="btn-primary flex-1 rounded py-1 text-xs disabled:opacity-50"
+                  >
+                    Unlock hint
+                  </button>
+                  <button
+                    type="button"
+                    title="If you changed your graph, discard this question and get an updated one"
+                    onClick={() => {
+                      setPendingQuestion(null)
+                      setStudentAnswer('')
+                      setTutorError('')
+                      handleAskTutor()
+                    }}
+                    className="rounded border border-[rgba(238,240,245,0.08)] bg-[#11141c] px-2.5 py-1 text-[11px] text-[#7a8296] hover:text-[#eef0f5] hover:bg-[#1a1e28]"
+                  >
+                    New question
+                  </button>
+                </div>
               </div>
             ) : (
               <button

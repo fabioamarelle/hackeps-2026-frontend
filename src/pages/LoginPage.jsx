@@ -76,21 +76,21 @@ function LoginPage({ onLoginSuccess }) {
         <main className="grid flex-1 items-center gap-12 py-12 lg:grid-cols-12 lg:gap-16">
           <div className="lg:col-span-6 pointer-events-auto">
             <h1 className="text-4xl font-semibold tracking-tight text-[#eef0f5] sm:text-5xl leading-[1.08]">
-              A spatial programming language built for comprehension.
+              Code visually. Learn to reason.
             </h1>
 
             <p className="mt-5 max-w-lg text-sm leading-relaxed text-[#a3a9b8]">
-              Nudge is a visual execution engine and language runtime designed to eliminate syntax roadblocks. Build control flow, step through memory registers, and reason with precision.
+              Nudge turns visual node graphs into execution flows, guiding students through logic bugs with AI questions while giving teachers classroom insights.
             </p>
 
             <div className="mt-10 grid grid-cols-2 gap-6 border-t border-[rgba(238,240,245,0.08)] pt-6 max-w-md">
               <div>
-                <p className="text-xs font-semibold text-[#eef0f5]">Execution Engine</p>
-                <p className="mt-1 text-xs text-[#7a8296] leading-relaxed">Deterministic AST evaluation with continuous state tracing.</p>
+                <p className="text-xs font-semibold text-[#eef0f5]">Socratic Graph Tutor</p>
+                <p className="mt-1 text-xs text-[#7a8296] leading-relaxed">Catch silent logic errors in real time and reason through fixes with targeted guiding questions, without copy-pasted answers.</p>
               </div>
               <div>
-                <p className="text-xs font-semibold text-[#eef0f5]">Telemetry & Socratic AI</p>
-                <p className="mt-1 text-xs text-[#7a8296] leading-relaxed">Live classroom metrics and guided pedagogical scaffolding.</p>
+                <p className="text-xs font-semibold text-[#eef0f5]">Live Classroom Insights</p>
+                <p className="mt-1 text-xs text-[#7a8296] leading-relaxed">Monitor student progress, recurring bottlenecks, and cognitive profiles across devices as the class builds.</p>
               </div>
             </div>
           </div>
