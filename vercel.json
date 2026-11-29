@@ -1,12 +1,24 @@
 {
   "rewrites": [
     {
+      "source": "/auth",
+      "destination": "https://hackeps-2026-backend.vercel.app/auth"
+    },
+    {
       "source": "/auth/:path*",
       "destination": "https://hackeps-2026-backend.vercel.app/auth/:path*"
     },
     {
+      "source": "/classes",
+      "destination": "https://hackeps-2026-backend.vercel.app/classes"
+    },
+    {
       "source": "/classes/:path*",
       "destination": "https://hackeps-2026-backend.vercel.app/classes/:path*"
+    },
+    {
+      "source": "/tasks",
+      "destination": "https://hackeps-2026-backend.vercel.app/tasks"
     },
     {
       "source": "/tasks/:path*",
