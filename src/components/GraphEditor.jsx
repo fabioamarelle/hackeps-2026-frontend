@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { BrandMark, Icon } from './Icons.jsx'
 import { runTestSuite } from '../services/visualGraphEngine.js'
-import { askHintQuestion, unlockHint, getTutorSession, recordTaskExecution } from '../services/api.js'
+import { askHintQuestion, unlockHint, getTutorSession, recordTaskExecution, getTaskDraft, saveTaskDraft } from '../services/api.js'
 import { runAgentReasoning, recordStudentInteraction } from '../services/studentCognitiveProfile.js'
 
 export const NODE_CONFIGS = {
@@ -64,32 +64,46 @@ export const NODE_CONFIGS = {
 export function GraphEditor({ task, token, onBack, onSolved }) {
   const storageKey = `nudge_graph_state_${task?.id || 'scratch'}`
 
-  // 1. Persistent Nodes with safe fallback
+  // Helper: ensure nodes always have non-zero positions with safe auto-layout if at 0,0
+  function normalizeNodes(nodeList) {
+    if (!Array.isArray(nodeList)) return []
+    return nodeList.map((n, idx) => {
+      let x = typeof n.x === 'number' && Number.isFinite(n.x) ? n.x : 0
+      let y = typeof n.y === 'number' && Number.isFinite(n.y) ? n.y : 0
+      // If node is at 0,0, assign a readable cascaded coordinate so it doesn't bunch or become unclickable
+      if (x === 0 && y === 0) {
+        x = 80 + (idx % 3) * 240
+        y = 120 + Math.floor(idx / 3) * 160
+      }
+      return {
+        ...n,
+        x,
+        y,
+        type: n.type === 'branch' ? 'condition' : n.type,
+      }
+    })
+  }
+
+  // 1. Nodes state: Student begins with clean starter template or start node, not solved code
   const [nodes, setNodes] = useState(() => {
     try {
       const saved = localStorage.getItem(`${storageKey}_nodes`)
       if (saved) {
         const parsed = JSON.parse(saved)
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed
+        if (Array.isArray(parsed) && parsed.length > 0) return normalizeNodes(parsed)
       }
     } catch {}
 
     if (task?.starter_graph?.nodes && Array.isArray(task.starter_graph.nodes) && task.starter_graph.nodes.length > 0) {
-      return task.starter_graph.nodes.map((n) => ({
-        ...n,
-        type: n.type === 'branch' ? 'condition' : n.type,
-      }))
+      return normalizeNodes(task.starter_graph.nodes)
     }
+    // Clean default: Only the entry node to start construction
     return [
       { id: 'node_start', type: 'start', isStart: true, x: 80, y: 120 },
-      { id: 'node_init', type: 'variable', varName: 'count', initialValue: '0', x: 80, y: 260 },
-      { id: 'node_loop', type: 'loop', iteratorVar: 'item', collection: 'items', x: 80, y: 420 },
-      { id: 'node_op', type: 'operation', targetVar: 'count', op: '+=', expression: '1', x: 440, y: 340 },
-      { id: 'node_out', type: 'output', expression: 'count', x: 440, y: 520 },
     ]
   })
 
-  // 2. Persistent Connections
+  // 2. Connections state
   const [connections, setConnections] = useState(() => {
     try {
       const saved = localStorage.getItem(`${storageKey}_conns`)
@@ -107,13 +121,7 @@ export function GraphEditor({ task, token, onBack, onSolved }) {
         toNode: e.to,
       }))
     }
-    return [
-      { id: 'c1', fromNode: 'node_start', fromPort: 'out', toNode: 'node_init' },
-      { id: 'c2', fromNode: 'node_init', fromPort: 'out', toNode: 'node_loop' },
-      { id: 'c3', fromNode: 'node_loop', fromPort: 'body', toNode: 'node_op' },
-      { id: 'c4', fromNode: 'node_op', fromPort: 'out', toNode: 'node_loop' },
-      { id: 'c5', fromNode: 'node_loop', fromPort: 'completed', toNode: 'node_out' },
-    ]
+    return []
   })
 
   useEffect(() => {
@@ -127,6 +135,41 @@ export function GraphEditor({ task, token, onBack, onSolved }) {
       localStorage.setItem(`${storageKey}_conns`, JSON.stringify(connections))
     } catch {}
   }, [connections, storageKey])
+
+  // Sync draft to backend on edit (debounced) so students can leave and return seamlessly
+  useEffect(() => {
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(task?.id || '')
+    if (!isUuid || !token) return
+
+    const timer = setTimeout(() => {
+      saveTaskDraft(token, task.id, { nodes, edges: connections }).catch(() => {
+        // Non-blocking background draft save
+      })
+    }, 1500)
+
+    return () => clearTimeout(timer)
+  }, [nodes, connections, task?.id, token])
+
+  // Fetch saved draft from backend on mount if available
+  useEffect(() => {
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(task?.id || '')
+    if (!isUuid || !token) return
+
+    getTaskDraft(token, task.id)
+      .then((draft) => {
+        if (draft?.graph?.nodes && Array.isArray(draft.graph.nodes) && draft.graph.nodes.length > 0) {
+          // If local storage didn't already have newer data, restore remote draft
+          const localSaved = localStorage.getItem(`${storageKey}_nodes`)
+          if (!localSaved) {
+            setNodes(normalizeNodes(draft.graph.nodes))
+            if (Array.isArray(draft.graph.edges)) {
+              setConnections(draft.graph.edges)
+            }
+          }
+        }
+      })
+      .catch(() => {})
+  }, [task?.id, token])
 
   // Canvas Viewport Pan & Zoom
   const [pan, setPan] = useState({ x: 0, y: 0 })
@@ -387,6 +430,14 @@ export function GraphEditor({ task, token, onBack, onSolved }) {
       }).catch(() => {
         // Telemetry fire-and-forget: do not block student flow on network errors
       })
+
+      // Also persist draft state immediately upon running
+      saveTaskDraft(
+        token,
+        task.id,
+        { nodes, edges: connections },
+        report.allPassed ? 'solved' : 'in_progress'
+      ).catch(() => {})
     }
 
     if (report.allPassed && onSolved) {

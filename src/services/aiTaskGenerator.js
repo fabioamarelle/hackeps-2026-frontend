@@ -160,5 +160,14 @@ Return only JSON matching this schema:
     throw new Error('Generated response was missing required task structure.')
   }
 
+  // Ensure all generated nodes have reasonable spaced positions so they don't stack at 0,0
+  if (Array.isArray(parsed.starter_graph.nodes)) {
+    parsed.starter_graph.nodes = parsed.starter_graph.nodes.map((node, idx) => {
+      let x = typeof node.x === 'number' && Number.isFinite(node.x) && node.x > 0 ? node.x : (80 + (idx % 2) * 260)
+      let y = typeof node.y === 'number' && Number.isFinite(node.y) && node.y > 0 ? node.y : (80 + Math.floor(idx / 2) * 140)
+      return { ...node, x, y }
+    })
+  }
+
   return parsed
 }

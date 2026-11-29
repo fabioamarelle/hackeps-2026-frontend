@@ -153,6 +153,14 @@ export function recordTaskExecution(token, taskId, eventType, details = {}) {
   })
 }
 
+export function getTaskDraft(token, taskId) {
+  return request(`/tasks/${taskId}/draft`, token, undefined, 'GET')
+}
+
+export function saveTaskDraft(token, taskId, graph, status = 'in_progress') {
+  return request(`/tasks/${taskId}/draft`, token, { graph, status }, 'PUT')
+}
+
 /**
  * Analytics and Grading Endpoints
  */
