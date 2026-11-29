@@ -143,6 +143,16 @@ export function getTutorSession(token, taskId) {
   return request(`/tasks/${taskId}/tutor-session`, token, undefined, 'GET')
 }
 
+export function recordTaskExecution(token, taskId, eventType, details = {}) {
+  return request(`/tasks/${taskId}/executions`, token, {
+    event_type: eventType,
+    error_category: details.errorCategory || null,
+    error_node_id: details.errorNodeId || null,
+    error_detail: details.errorDetail ? String(details.errorDetail).slice(0, 2000) : null,
+    graph_snapshot: details.graphSnapshot || null,
+  })
+}
+
 /**
  * Analytics and Grading Endpoints
  */

@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { BrandMark, Icon } from './Icons.jsx'
 import { runTestSuite } from '../services/visualGraphEngine.js'
-import { askHintQuestion, unlockHint, getTutorSession } from '../services/api.js'
+import { askHintQuestion, unlockHint, getTutorSession, recordTaskExecution } from '../services/api.js'
 import { runAgentReasoning, recordStudentInteraction } from '../services/studentCognitiveProfile.js'
 
 export const NODE_CONFIGS = {
@@ -374,6 +374,20 @@ export function GraphEditor({ task, token, onBack, onSolved }) {
     setExecutionReport(report)
     setActiveStepIdx(0) // Start from step 0 for playback
     setIsPlaying(true)
+
+    // Post telemetry to backend if task has real ID and user is authenticated
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(task?.id || '')
+    if (isUuid && token) {
+      const eventType = report.allPassed ? 'RUN_SUCCESS' : 'RUN_ERROR'
+      const firstFail = report.results?.find((r) => !r.passed)
+      recordTaskExecution(token, task.id, eventType, {
+        errorCategory: report.allPassed ? null : 'TEST_FAILURE',
+        errorDetail: report.allPassed ? null : (firstFail?.error || report.summary),
+        graphSnapshot: { nodes, edges: connections },
+      }).catch(() => {
+        // Telemetry fire-and-forget: do not block student flow on network errors
+      })
+    }
 
     if (report.allPassed && onSolved) {
       onSolved()
