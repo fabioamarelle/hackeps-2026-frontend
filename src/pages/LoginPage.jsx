@@ -59,25 +59,16 @@ function LoginPage({ onLoginSuccess }) {
       </div>
 
       <div className="pointer-events-none absolute inset-0 bg-radial-gradient from-transparent via-[#07090e]/30 to-[#07090e] z-0" />
+      {/* Subtle almost-unnoticeable ambient bottom white gradient */}
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-96 bg-gradient-to-t from-white/[0.045] via-white/[0.015] to-transparent z-0" />
 
       <div className="relative z-10 mx-auto flex min-h-screen max-w-6xl flex-col px-6 sm:px-10 lg:px-12 pointer-events-none">
         {/* Navigation */}
         <header className="flex h-20 shrink-0 items-center justify-between border-b border-[rgba(238,240,245,0.08)] pointer-events-auto">
           <Brand large />
-          <div className="flex items-center gap-3">
-            <span className="text-xs text-[#7a8296]">
-              {isSignup ? 'Already registered?' : 'Need an account?'}
-            </span>
-            <button
-              type="button"
-              onClick={() => {
-                setIsSignup(!isSignup)
-                setError('')
-              }}
-              className="rounded-lg border border-[rgba(238,240,245,0.08)] bg-[#11141c]/80 backdrop-blur px-3.5 py-1.5 text-xs text-[#eef0f5] hover:border-[rgba(238,240,245,0.18)] transition-colors"
-            >
-              {isSignup ? 'Sign in' : 'Create account'}
-            </button>
+          <div className="flex items-center gap-2 text-xs font-mono text-[#7a8296]">
+            <span>made with <span className="text-red-400 font-sans">❤️</span> for</span>
+            <span className="font-semibold text-[#eef0f5] tracking-tight">JetBrains</span>
           </div>
         </header>
 
