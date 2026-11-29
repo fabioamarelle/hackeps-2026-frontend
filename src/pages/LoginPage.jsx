@@ -78,15 +78,72 @@ function LoginPage({ onLoginSuccess }) {
         {/* Hero & Form */}
         <main className="grid flex-1 items-center gap-12 py-12 lg:grid-cols-12 lg:gap-16">
           <div className="lg:col-span-6">
-            <p className="font-mono text-xs text-[#7a8296]">Educational visual execution</p>
+            <p className="font-mono text-xs uppercase tracking-[0.18em] text-[#7a8296]">
+              Logic, made visible
+            </p>
 
             <h1 className="mt-4 text-3xl font-medium tracking-tight text-[#eef0f5] sm:text-4xl">
-              Visual programming and pseudocode for computer science.
+              Make the logic visible.
             </h1>
 
             <p className="mt-4 max-w-lg text-sm leading-6 text-[#a3a9b8]">
-              Nudge gives students an environment to learn algorithms visually through explicit flow graphs, step-by-step memory inspection, and adaptive scaffolding.
+              Nudge helps students understand algorithms by building flow graphs, tracing each step, and learning from thoughtful guidance.
             </p>
+
+            <div
+              role="group"
+              aria-label="A visual example of a program flow"
+              className="surface-card landing-graph mt-7 max-w-xl rounded-xl p-4 sm:p-5"
+            >
+              <div className="flex items-center justify-between gap-3">
+                <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-[#7a8296]">
+                  A thought, in motion
+                </p>
+                <span className="inline-flex items-center gap-2 rounded-full border border-[rgba(125,211,252,0.16)] bg-[rgba(125,211,252,0.06)] px-2.5 py-1 font-mono text-[9px] text-[#9bdcf5]">
+                  <span className="h-1.5 w-1.5 rounded-full bg-[#7dd3fc]" />
+                  STEP 02 / 04
+                </span>
+              </div>
+
+              <svg
+                viewBox="0 0 460 146"
+                role="img"
+                aria-label="Start, check whether x is greater than zero, then follow the true or false path"
+                className="mt-3 h-auto w-full overflow-visible"
+              >
+                <defs>
+                  <linearGradient id="landing-flow-gradient" x1="0" x2="1">
+                    <stop offset="0%" stopColor="#7dd3fc" stopOpacity="0.25" />
+                    <stop offset="100%" stopColor="#a5f3fc" />
+                  </linearGradient>
+                </defs>
+
+                <path d="M100 72H165M216 55 269 39H319M216 89 269 105H319" fill="none" stroke="rgba(238,240,245,0.14)" strokeWidth="1.5" />
+                <path className="landing-flow-line" d="M100 72H165L195 72 216 55 269 39H319" fill="none" stroke="url(#landing-flow-gradient)" strokeLinecap="round" strokeWidth="2" />
+
+                <rect x="8" y="49" width="92" height="46" rx="12" fill="#151a24" stroke="rgba(238,240,245,0.14)" />
+                <circle cx="25" cy="72" r="4" fill="#7dd3fc" />
+                <text x="36" y="69" fill="#eef0f5" fontSize="9" fontWeight="600" letterSpacing="1">START</text>
+                <text x="36" y="81" fill="#7a8296" fontSize="8">entry point</text>
+
+                <polygon points="195,46 225,72 195,98 165,72" fill="#151a24" stroke="rgba(165,243,252,0.38)" strokeWidth="1.2" />
+                <text x="195" y="75" textAnchor="middle" fill="#d5f7ff" fontFamily="ui-monospace, SFMono-Regular, monospace" fontSize="8">x &gt; 0?</text>
+
+                <text x="258" y="34" fill="#7dd3fc" fontFamily="ui-monospace, SFMono-Regular, monospace" fontSize="8">YES</text>
+                <rect x="319" y="15" width="130" height="48" rx="12" fill="#111c20" stroke="rgba(125,211,252,0.28)" />
+                <text x="335" y="36" fill="#d9f7ff" fontSize="9" fontWeight="600" letterSpacing="0.8">CONTINUE</text>
+                <text x="335" y="49" fill="#7897a1" fontSize="8">follow this path</text>
+
+                <text x="258" y="116" fill="#7a8296" fontFamily="ui-monospace, SFMono-Regular, monospace" fontSize="8">NO</text>
+                <rect x="319" y="81" width="130" height="48" rx="12" fill="#151a24" stroke="rgba(238,240,245,0.12)" />
+                <text x="335" y="102" fill="#d5d9e3" fontSize="9" fontWeight="600" letterSpacing="0.8">OTHER CASE</text>
+                <text x="335" y="115" fill="#7a8296" fontSize="8">check another route</text>
+              </svg>
+
+              <p className="mt-1 text-[11px] leading-5 text-[#7a8296]">
+                Follow one decision at a time. See where each idea leads.
+              </p>
+            </div>
 
             <div className="mt-10 grid grid-cols-2 gap-6 border-t border-[rgba(238,240,245,0.08)] pt-6 max-w-md">
               <div>

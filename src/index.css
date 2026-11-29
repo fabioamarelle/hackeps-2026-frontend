@@ -120,3 +120,20 @@ button {
   user-select: none;
   -webkit-user-select: none;
 }
+
+.landing-flow-line {
+  stroke-dasharray: 5 8;
+  animation: landing-flow 2.4s linear infinite;
+}
+
+@keyframes landing-flow {
+  to {
+    stroke-dashoffset: -39;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .landing-flow-line {
+    animation: none;
+  }
+}
