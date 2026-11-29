@@ -72,8 +72,8 @@ export function GraphEditor({ task, token, onBack, onSolved }) {
       let y = typeof n.y === 'number' && Number.isFinite(n.y) ? n.y : 0
       // If node is at 0,0, assign a readable cascaded coordinate so it doesn't bunch or become unclickable
       if (x === 0 && y === 0) {
-        x = 80 + (idx % 3) * 240
-        y = 120 + Math.floor(idx / 3) * 160
+        x = 240 + (idx % 3) * 260
+        y = 160 + Math.floor(idx / 3) * 180
       }
       return {
         ...n,
@@ -99,7 +99,7 @@ export function GraphEditor({ task, token, onBack, onSolved }) {
     }
     // Clean default: Only the entry node to start construction
     return [
-      { id: 'node_start', type: 'start', isStart: true, x: 80, y: 120 },
+      { id: 'node_start', type: 'start', isStart: true, x: 260, y: 160 },
     ]
   })
 
@@ -171,8 +171,8 @@ export function GraphEditor({ task, token, onBack, onSolved }) {
       .catch(() => {})
   }, [task?.id, token])
 
-  // Canvas Viewport Pan & Zoom
-  const [pan, setPan] = useState({ x: 0, y: 0 })
+  // Canvas Viewport Pan & Zoom: Default pan offsets comfortably into view so nodes are centered
+  const [pan, setPan] = useState({ x: 120, y: 80 })
   const [zoom, setZoom] = useState(1)
   const [isPanning, setIsPanning] = useState(false)
   const [panStart, setPanStart] = useState({ x: 0, y: 0 })
@@ -900,76 +900,96 @@ export function GraphEditor({ task, token, onBack, onSolved }) {
             </div>
 
             {activeTab === 'tests' ? (
-              <div className="mt-3 flex-1 space-y-2 overflow-y-auto">
+              <div className="mt-3 flex flex-col flex-1 space-y-2 overflow-y-auto">
                 <div className="flex items-center justify-between">
                   <span className="text-[11px] font-medium text-[#7a8296]">Validation Suite</span>
                   <span className="text-[10px] text-[#7a8296]">Click to debug test</span>
                 </div>
-                {effectiveTestCases.map((tc, idx) => {
-                  const res = executionReport?.results?.[idx]
-                  const inputItems = tc.input?.items ?? tc.input
-                  const expected = tc.expected_output ?? tc.expected
-                  const isSelectedForDebug = selectedTestCaseIdx === idx
+                <div className="space-y-2 flex-1">
+                  {effectiveTestCases.map((tc, idx) => {
+                    const res = executionReport?.results?.[idx]
+                    const inputItems = tc.input?.items ?? tc.input
+                    const expected = tc.expected_output ?? tc.expected
+                    const isSelectedForDebug = selectedTestCaseIdx === idx
 
-                  return (
-                    <div
-                      key={idx}
-                      onClick={() => {
-                        setSelectedTestCaseIdx(idx)
-                        setActiveStepIdx(0)
-                        setIsPlaying(false)
-                      }}
-                      className={`rounded-lg border p-2 text-xs transition-colors cursor-pointer ${
-                        isSelectedForDebug
-                          ? 'ring-1 ring-[#38bdf8] border-[#38bdf8]/50 bg-[#141b2b]'
-                          : res
-                          ? res.passed
-                            ? 'border-emerald-500/30 bg-emerald-950/20 hover:border-emerald-500/50'
-                            : 'border-rose-500/30 bg-rose-950/20 hover:border-rose-500/50'
-                          : 'border-[rgba(238,240,245,0.08)] bg-[#11141c] hover:border-[rgba(238,240,245,0.18)]'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between font-mono text-[11px]">
-                        <div className="flex items-center gap-1.5">
-                          <span className="font-semibold text-[#eef0f5]">Test #{idx + 1}</span>
-                          {isSelectedForDebug && (
-                            <span className="text-[9px] text-[#38bdf8] font-sans font-medium uppercase px-1 rounded bg-[#38bdf8]/10">
-                              Active
+                    return (
+                      <div
+                        key={idx}
+                        onClick={() => {
+                          setSelectedTestCaseIdx(idx)
+                          setActiveStepIdx(0)
+                          setIsPlaying(false)
+                        }}
+                        className={`rounded-lg border p-2 text-xs transition-colors cursor-pointer ${
+                          isSelectedForDebug
+                            ? 'ring-1 ring-[#38bdf8] border-[#38bdf8]/50 bg-[#141b2b]'
+                            : res
+                            ? res.passed
+                              ? 'border-emerald-500/30 bg-emerald-950/20 hover:border-emerald-500/50'
+                              : 'border-rose-500/30 bg-rose-950/20 hover:border-rose-500/50'
+                            : 'border-[rgba(238,240,245,0.08)] bg-[#11141c] hover:border-[rgba(238,240,245,0.18)]'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between font-mono text-[11px]">
+                          <div className="flex items-center gap-1.5">
+                            <span className="font-semibold text-[#eef0f5]">Test #{idx + 1}</span>
+                            {isSelectedForDebug && (
+                              <span className="text-[9px] text-[#38bdf8] font-sans font-medium uppercase px-1 rounded bg-[#38bdf8]/10">
+                                Active
+                              </span>
+                            )}
+                          </div>
+                          {res && (
+                            <span
+                              className={`rounded px-1.5 py-0.2 font-mono text-[10px] ${
+                                res.passed ? 'bg-emerald-500/20 text-emerald-400' : 'bg-rose-500/20 text-rose-400'
+                              }`}
+                            >
+                              {res.passed ? 'PASSED' : 'FAILED'}
                             </span>
                           )}
                         </div>
-                        {res && (
-                          <span
-                            className={`rounded px-1.5 py-0.2 font-mono text-[10px] ${
-                              res.passed ? 'bg-emerald-500/20 text-emerald-400' : 'bg-rose-500/20 text-rose-400'
-                            }`}
-                          >
-                            {res.passed ? 'PASSED' : 'FAILED'}
-                          </span>
-                        )}
-                      </div>
 
-                      <div className="mt-1.5 space-y-1 font-mono text-[11px]">
-                        <div className="flex items-start justify-between">
-                          <span className="text-[#7a8296]">Input:</span>
-                          <span className="text-[#a3a9b8] truncate max-w-[120px]">
-                            {JSON.stringify(inputItems)}
-                          </span>
-                        </div>
-                        <div className="flex items-start justify-between">
-                          <span className="text-[#7a8296]">Expected:</span>
-                          <span className="text-[#eef0f5]">{JSON.stringify(expected)}</span>
-                        </div>
-                        {res && !res.passed && (
-                          <div className="flex items-start justify-between text-rose-300">
-                            <span>Output:</span>
-                            <span>{res.actual !== null ? JSON.stringify(res.actual) : 'Error'}</span>
+                        <div className="mt-1.5 space-y-1 font-mono text-[11px]">
+                          <div className="flex items-start justify-between">
+                            <span className="text-[#7a8296]">Input:</span>
+                            <span className="text-[#a3a9b8] truncate max-w-[120px]">
+                              {JSON.stringify(inputItems)}
+                            </span>
                           </div>
-                        )}
+                          <div className="flex items-start justify-between">
+                            <span className="text-[#7a8296]">Expected:</span>
+                            <span className="text-[#eef0f5]">{JSON.stringify(expected)}</span>
+                          </div>
+                          {res && !res.passed && (
+                            <div className="flex items-start justify-between text-rose-300">
+                              <span>Output:</span>
+                              <span>{res.actual !== null ? JSON.stringify(res.actual) : 'Error'}</span>
+                            </div>
+                          )}
+                        </div>
                       </div>
-                    </div>
-                  )
-                })}
+                    )
+                  })}
+                </div>
+
+                {/* Useful Quick Block Insertion Palette at bottom of tests so space is never wasted */}
+                <div className="border-t border-[rgba(238,240,245,0.08)] pt-2.5 mt-auto">
+                  <span className="text-[10px] font-mono text-[#7a8296] block mb-1.5">Quick Add Block</span>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {Object.entries(NODE_CONFIGS).slice(1, 5).map(([type, cfg]) => (
+                      <button
+                        key={type}
+                        type="button"
+                        onClick={() => handleAddNode(type)}
+                        className="rounded border border-[rgba(238,240,245,0.08)] bg-[#11141c] hover:bg-[#1a1e28] px-2 py-1 text-[11px] text-left text-[#eef0f5] flex items-center justify-between transition-colors"
+                      >
+                        <span className="truncate">{cfg.title}</span>
+                        <span className="text-[10px] text-[#7a8296] ml-1">+</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
               </div>
             ) : (
               <div className="mt-3.5 flex-1">
