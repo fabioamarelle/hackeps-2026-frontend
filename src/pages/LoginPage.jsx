@@ -106,15 +106,49 @@ function LoginPage({ onLoginSuccess }) {
 
           {/* Form Card */}
           <div className="lg:col-span-6 pointer-events-auto">
-            <div className="surface-card rounded-2xl p-7 sm:p-9 border border-[rgba(238,240,245,0.12)] bg-[#0d1017]/85 backdrop-blur-xl shadow-2xl">
-              <h2 className="text-base font-medium text-[#eef0f5]">
-                {isSignup ? 'Create account' : 'Sign in to Nudge'}
-              </h2>
-              <p className="mt-1 text-xs text-[#7a8296]">
-                {isSignup
-                  ? 'Select your role to configure your workspace.'
-                  : 'Enter your credentials to access your courses.'}
-              </p>
+            <div className="surface-card rounded-2xl p-8 sm:p-10 border border-[rgba(238,240,245,0.08)] bg-[#0d1017]/95 shadow-2xl">
+              <div className="flex items-center justify-between pb-6 border-b border-[rgba(238,240,245,0.06)]">
+                <div>
+                  <h2 className="text-lg font-semibold tracking-tight text-[#eef0f5]">
+                    {isSignup ? 'Create account' : 'Sign in'}
+                  </h2>
+                  <p className="mt-1 text-xs text-[#7a8296]">
+                    {isSignup
+                      ? 'Select your academic role to proceed.'
+                      : 'Access your coursework and execution graphs.'}
+                  </p>
+                </div>
+                <div className="flex rounded-lg border border-[rgba(238,240,245,0.08)] bg-[#07090e] p-0.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsSignup(false)
+                      setError('')
+                    }}
+                    className={`rounded-md px-3 py-1 text-xs font-medium transition-all ${
+                      !isSignup
+                        ? 'bg-[#1a1e28] text-[#eef0f5] shadow-sm'
+                        : 'text-[#7a8296] hover:text-[#eef0f5]'
+                    }`}
+                  >
+                    Sign in
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsSignup(true)
+                      setError('')
+                    }}
+                    className={`rounded-md px-3 py-1 text-xs font-medium transition-all ${
+                      isSignup
+                        ? 'bg-[#1a1e28] text-[#eef0f5] shadow-sm'
+                        : 'text-[#7a8296] hover:text-[#eef0f5]'
+                    }`}
+                  >
+                    Register
+                  </button>
+                </div>
+              </div>
 
               {!isSignup ? (
                 <form onSubmit={handleLoginSubmit} className="mt-6 space-y-4">
@@ -132,7 +166,7 @@ function LoginPage({ onLoginSuccess }) {
                       onChange={(e) => setLoginEmail(e.target.value)}
                       placeholder="you@university.edu"
                       disabled={loading}
-                      className="input-field mt-1.5 w-full rounded-lg px-3.5 py-2 text-xs text-[#eef0f5]"
+                      className="input-field mt-1.5 w-full rounded-lg px-3.5 py-2.5 text-xs text-[#eef0f5] border border-[rgba(238,240,245,0.12)] bg-[#11141c] focus:border-[#38bdf8]/60 focus:ring-1 focus:ring-[#38bdf8]/30 transition-all"
                     />
                   </div>
 
@@ -150,7 +184,7 @@ function LoginPage({ onLoginSuccess }) {
                       onChange={(e) => setLoginPassword(e.target.value)}
                       placeholder="••••••••"
                       disabled={loading}
-                      className="input-field mt-1.5 w-full rounded-lg px-3.5 py-2 text-xs text-[#eef0f5]"
+                      className="input-field mt-1.5 w-full rounded-lg px-3.5 py-2.5 text-xs text-[#eef0f5] border border-[rgba(238,240,245,0.12)] bg-[#11141c] focus:border-[#38bdf8]/60 focus:ring-1 focus:ring-[#38bdf8]/30 transition-all"
                     />
                   </div>
 
@@ -163,9 +197,9 @@ function LoginPage({ onLoginSuccess }) {
                   <button
                     type="submit"
                     disabled={loading}
-                    className="btn-primary mt-2 inline-flex h-9 w-full items-center justify-center rounded-lg text-xs disabled:opacity-50"
+                    className="btn-primary mt-2 inline-flex h-10 w-full items-center justify-center rounded-lg text-xs font-medium shadow-sm transition-all disabled:opacity-50"
                   >
-                    {loading ? 'Signing in...' : 'Sign in'}
+                    {loading ? 'Authenticating...' : 'Sign in to workspace'}
                   </button>
                 </form>
               ) : (
@@ -184,13 +218,13 @@ function LoginPage({ onLoginSuccess }) {
                       onChange={(e) => setSignupFullName(e.target.value)}
                       placeholder="Alex Morgan"
                       disabled={loading}
-                      className="input-field mt-1.5 w-full rounded-lg px-3.5 py-2 text-xs text-[#eef0f5]"
+                      className="input-field mt-1.5 w-full rounded-lg px-3.5 py-2.5 text-xs text-[#eef0f5] border border-[rgba(238,240,245,0.12)] bg-[#11141c] focus:border-[#38bdf8]/60 focus:ring-1 focus:ring-[#38bdf8]/30 transition-all"
                     />
                   </div>
 
                   <div>
                     <label htmlFor="signup-email" className="block text-xs font-medium text-[#a3a9b8]">
-                      Email
+                      University email
                     </label>
                     <input
                       id="signup-email"
@@ -202,7 +236,7 @@ function LoginPage({ onLoginSuccess }) {
                       onChange={(e) => setSignupEmail(e.target.value)}
                       placeholder="you@university.edu"
                       disabled={loading}
-                      className="input-field mt-1.5 w-full rounded-lg px-3.5 py-2 text-xs text-[#eef0f5]"
+                      className="input-field mt-1.5 w-full rounded-lg px-3.5 py-2.5 text-xs text-[#eef0f5] border border-[rgba(238,240,245,0.12)] bg-[#11141c] focus:border-[#38bdf8]/60 focus:ring-1 focus:ring-[#38bdf8]/30 transition-all"
                     />
                   </div>
 
@@ -220,27 +254,27 @@ function LoginPage({ onLoginSuccess }) {
                       onChange={(e) => setSignupPassword(e.target.value)}
                       placeholder="••••••••"
                       disabled={loading}
-                      className="input-field mt-1.5 w-full rounded-lg px-3.5 py-2 text-xs text-[#eef0f5]"
+                      className="input-field mt-1.5 w-full rounded-lg px-3.5 py-2.5 text-xs text-[#eef0f5] border border-[rgba(238,240,245,0.12)] bg-[#11141c] focus:border-[#38bdf8]/60 focus:ring-1 focus:ring-[#38bdf8]/30 transition-all"
                     />
                   </div>
 
                   <div>
                     <span className="block text-xs font-medium text-[#a3a9b8] mb-2">
-                      Role
+                      Academic role
                     </span>
                     <div className="grid grid-cols-2 gap-3">
                       <button
                         type="button"
                         onClick={() => setSignupRole('student')}
-                        className={`rounded-lg p-3 text-left transition-colors flex flex-col justify-between ${
+                        className={`rounded-lg p-3.5 text-left transition-all flex flex-col justify-between ${
                           signupRole === 'student'
-                            ? 'border border-[#eef0f5] bg-[#1a1e28] text-[#eef0f5]'
-                            : 'border border-[rgba(238,240,245,0.08)] bg-[#07080d] text-[#7a8296] hover:text-[#eef0f5]'
+                            ? 'border border-[#eef0f5] bg-[#1a1e28] text-[#eef0f5] shadow-sm'
+                            : 'border border-[rgba(238,240,245,0.08)] bg-[#07090e] text-[#7a8296] hover:border-[rgba(238,240,245,0.18)] hover:text-[#eef0f5]'
                         }`}
                       >
-                        <Icon name="student" className="h-4 w-4 text-[#a3a9b8]" />
+                        <Icon name="student" className="h-4 w-4 text-[#38bdf8]" />
                         <div className="mt-3">
-                          <p className="text-xs font-medium text-[#eef0f5]">Student</p>
+                          <p className="text-xs font-semibold text-[#eef0f5]">Student</p>
                           <p className="text-[11px] text-[#7a8296] mt-0.5">Solve visual graph tasks</p>
                         </div>
                       </button>
@@ -248,16 +282,16 @@ function LoginPage({ onLoginSuccess }) {
                       <button
                         type="button"
                         onClick={() => setSignupRole('teacher')}
-                        className={`rounded-lg p-3 text-left transition-colors flex flex-col justify-between ${
+                        className={`rounded-lg p-3.5 text-left transition-all flex flex-col justify-between ${
                           signupRole === 'teacher'
-                            ? 'border border-[#eef0f5] bg-[#1a1e28] text-[#eef0f5]'
-                            : 'border border-[rgba(238,240,245,0.08)] bg-[#07080d] text-[#7a8296] hover:text-[#eef0f5]'
+                            ? 'border border-[#eef0f5] bg-[#1a1e28] text-[#eef0f5] shadow-sm'
+                            : 'border border-[rgba(238,240,245,0.08)] bg-[#07090e] text-[#7a8296] hover:border-[rgba(238,240,245,0.18)] hover:text-[#eef0f5]'
                         }`}
                       >
-                        <Icon name="teacher" className="h-4 w-4 text-[#a3a9b8]" />
+                        <Icon name="teacher" className="h-4 w-4 text-[#38bdf8]" />
                         <div className="mt-3">
-                          <p className="text-xs font-medium text-[#eef0f5]">Teacher</p>
-                          <p className="text-[11px] text-[#7a8296] mt-0.5">Create classes and tasks</p>
+                          <p className="text-xs font-semibold text-[#eef0f5]">Teacher</p>
+                          <p className="text-[11px] text-[#7a8296] mt-0.5">Manage classes & grading</p>
                         </div>
                       </button>
                     </div>
@@ -272,7 +306,7 @@ function LoginPage({ onLoginSuccess }) {
                   <button
                     type="submit"
                     disabled={loading}
-                    className="btn-primary mt-2 inline-flex h-9 w-full items-center justify-center rounded-lg text-xs disabled:opacity-50"
+                    className="btn-primary mt-2 inline-flex h-10 w-full items-center justify-center rounded-lg text-xs font-medium shadow-sm transition-all disabled:opacity-50"
                   >
                     {loading ? 'Creating account...' : 'Create account'}
                   </button>

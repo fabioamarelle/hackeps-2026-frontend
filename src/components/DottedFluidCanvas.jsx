@@ -21,7 +21,7 @@ export function DottedFluidCanvas() {
     let height = 0
 
     // Grid points storage
-    const SPACING = 28 // Distance between dot centers in px
+    const SPACING = 34 // Generous, calm grid spacing
     let cols = 0
     let rows = 0
     let points = []
@@ -52,7 +52,6 @@ export function DottedFluidCanvas() {
             y: originY,
             vx: 0,
             vy: 0,
-            displacement: 0,
           })
         }
       }
@@ -65,11 +64,8 @@ export function DottedFluidCanvas() {
     const pointer = {
       x: -1000,
       y: -1000,
-      prevX: -1000,
-      prevY: -1000,
       vx: 0,
       vy: 0,
-      speed: 0,
       active: false,
     }
 
@@ -85,11 +81,9 @@ export function DottedFluidCanvas() {
       if (pointer.active) {
         pointer.vx = currX - pointer.x
         pointer.vy = currY - pointer.y
-        pointer.speed = Math.hypot(pointer.vx, pointer.vy)
       } else {
         pointer.vx = 0
         pointer.vy = 0
-        pointer.speed = 0
       }
 
       pointer.x = currX
@@ -110,17 +104,17 @@ export function DottedFluidCanvas() {
     window.addEventListener('touchmove', onPointerMove, { passive: true })
     window.addEventListener('touchend', onPointerLeave)
 
-    // Simulation loop
-    const RADIUS_INFLUENCE = 110
-    const SPRING_STIFFNESS = 0.045
-    const DAMPING = 0.88
+    // Simulation parameters: calm, subtle, high-damping
+    const RADIUS_INFLUENCE = 85
+    const SPRING_STIFFNESS = 0.03
+    const DAMPING = 0.82
 
     function render() {
       ctx.clearRect(0, 0, width, height)
 
-      // Decay pointer velocity
-      pointer.vx *= 0.92
-      pointer.vy *= 0.92
+      // Smooth decay of pointer momentum
+      pointer.vx *= 0.85
+      pointer.vy *= 0.85
 
       const pX = pointer.x
       const pY = pointer.y
@@ -131,31 +125,30 @@ export function DottedFluidCanvas() {
       for (let i = 0; i < points.length; i++) {
         const pt = points[i]
 
-        // 1. Fluid drag from pointer
+        // 1. Subtle fluid nudge from pointer
         if (pActive) {
           const dx = pt.x - pX
           const dy = pt.y - pY
           const dist = Math.hypot(dx, dy)
 
           if (dist < RADIUS_INFLUENCE && dist > 0) {
-            const factor = Math.cos((dist / RADIUS_INFLUENCE) * (Math.PI / 2)) // smooth bell curve
-            const push = factor * 4.5
+            const factor = Math.cos((dist / RADIUS_INFLUENCE) * (Math.PI / 2))
+            const push = factor * 1.8 // Gentle deflection, not aggressive
             const nx = dx / dist
             const ny = dy / dist
 
-            // Fluid curl & displacement
-            pt.vx += nx * push + pVx * factor * 0.18
-            pt.vy += ny * push + pVy * factor * 0.18
+            pt.vx += nx * push + pVx * factor * 0.08
+            pt.vy += ny * push + pVy * factor * 0.08
           }
         }
 
-        // 2. Spring force returning to anchor origin
+        // 2. Spring return to rest position
         const ox = pt.originX - pt.x
         const oy = pt.originY - pt.y
         pt.vx += ox * SPRING_STIFFNESS
         pt.vy += oy * SPRING_STIFFNESS
 
-        // 3. Viscosity damping
+        // 3. High viscosity damping
         pt.vx *= DAMPING
         pt.vy *= DAMPING
 
@@ -165,24 +158,13 @@ export function DottedFluidCanvas() {
         // Current displacement distance from rest
         const disp = Math.hypot(pt.x - pt.originX, pt.y - pt.originY)
 
-        // 4. Draw dot with dynamic intensity based on fluid energy
-        // Rest state: subtle, quiet graphite dot (#232a3b)
-        // Displaced state: slightly brighter, crisper steel/sky tint
-        const baseRadius = 1.15
-        const currentRadius = Math.min(2.8, baseRadius + disp * 0.08)
-
-        const alpha = Math.min(0.75, 0.16 + disp * 0.035)
+        // 4. Draw dot: calm graphite matrix with refined subtle alpha
+        const currentRadius = 1.05 + Math.min(0.6, disp * 0.04)
+        const alpha = Math.min(0.35, 0.12 + disp * 0.03)
 
         ctx.beginPath()
         ctx.arc(pt.x, pt.y, currentRadius, 0, Math.PI * 2)
-
-        if (disp > 3) {
-          // Energetic fluid displacement tint
-          ctx.fillStyle = `rgba(186, 215, 240, ${alpha})`
-        } else {
-          // Quiet engineering matrix resting dot
-          ctx.fillStyle = `rgba(238, 240, 245, ${alpha})`
-        }
+        ctx.fillStyle = `rgba(238, 240, 245, ${alpha})`
         ctx.fill()
       }
 
