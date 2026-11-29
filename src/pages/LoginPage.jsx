@@ -51,15 +51,15 @@ function LoginPage({ onLoginSuccess }) {
   }
 
   return (
-    <div className="landing-page">
-      <div className="landing-atmosphere" aria-hidden="true" />
+    <div className="relative min-h-screen bg-[#0b0d14] text-[#eef0f5]">
+      <div className="pointer-events-none absolute inset-0 bg-subtle-grid opacity-60" />
 
-      <div className="landing-shell">
+      <div className="relative mx-auto flex min-h-screen max-w-6xl flex-col px-6 sm:px-10 lg:px-12">
         {/* Navigation */}
-        <header className="landing-header">
+        <header className="flex h-20 shrink-0 items-center justify-between border-b border-[rgba(238,240,245,0.08)]">
           <Brand large />
           <div className="flex items-center gap-3">
-            <span className="landing-header-prompt">
+            <span className="text-xs text-[#7a8296]">
               {isSignup ? 'Already registered?' : 'Need an account?'}
             </span>
             <button
@@ -68,7 +68,7 @@ function LoginPage({ onLoginSuccess }) {
                 setIsSignup(!isSignup)
                 setError('')
               }}
-              className="landing-header-toggle"
+              className="rounded-lg border border-[rgba(238,240,245,0.08)] bg-[#11141c] px-3.5 py-1.5 text-xs text-[#eef0f5] hover:border-[rgba(238,240,245,0.18)]"
             >
               {isSignup ? 'Sign in' : 'Create account'}
             </button>
@@ -76,48 +76,46 @@ function LoginPage({ onLoginSuccess }) {
         </header>
 
         {/* Hero & Form */}
-        <main className="landing-main">
-          <div className="landing-story">
-            <p className="landing-kicker"><span /> Learn by building the logic</p>
-            <h1>Think in steps.<br /><em>See the whole flow.</em></h1>
-            <p className="landing-description">
-              Turn abstract algorithms into something you can shape, connect, and understand — one visual block at a time.
+        <main className="grid flex-1 items-center gap-12 py-12 lg:grid-cols-12 lg:gap-16">
+          <div className="lg:col-span-6">
+            <p className="font-mono text-xs text-[#7a8296]">Educational visual execution</p>
+
+            <h1 className="mt-4 text-3xl font-medium tracking-tight text-[#eef0f5] sm:text-4xl">
+              Visual programming and pseudocode for computer science.
+            </h1>
+
+            <p className="mt-4 max-w-lg text-sm leading-6 text-[#a3a9b8]">
+              Nudge gives students an environment to learn algorithms visually through explicit flow graphs, step-by-step memory inspection, and adaptive scaffolding.
             </p>
 
-            <div className="landing-features">
+            <div className="mt-10 grid grid-cols-2 gap-6 border-t border-[rgba(238,240,245,0.08)] pt-6 max-w-md">
               <div>
-                <span className="landing-feature-mark">01</span>
-                <div>
-                  <p>Build with real logic blocks</p>
-                  <span>Variables, loops, branches and outputs.</span>
-                </div>
+                <p className="text-xs font-medium text-[#eef0f5]">Flow graphs</p>
+                <p className="mt-1 text-xs text-[#7a8296]">Loops, variables, and conditions without syntax roadblocks.</p>
               </div>
               <div>
-                <span className="landing-feature-mark">02</span>
-                <div>
-                  <p>Follow every step</p>
-                  <span>Trace how a program changes as it runs.</span>
-                </div>
+                <p className="text-xs font-medium text-[#eef0f5]">Memory stepping</p>
+                <p className="mt-1 text-xs text-[#7a8296]">Inspect variables at every step of execution against test cases.</p>
               </div>
             </div>
           </div>
 
           {/* Form Card */}
-          <div className="landing-auth-column">
-            <div className="landing-auth-card">
-              <h2>
+          <div className="lg:col-span-6">
+            <div className="surface-card rounded-xl p-6 sm:p-8">
+              <h2 className="text-base font-medium text-[#eef0f5]">
                 {isSignup ? 'Create account' : 'Sign in to Nudge'}
               </h2>
-              <p className="landing-auth-description">
+              <p className="mt-1 text-xs text-[#7a8296]">
                 {isSignup
                   ? 'Select your role to configure your workspace.'
                   : 'Enter your credentials to access your courses.'}
               </p>
 
               {!isSignup ? (
-                <form onSubmit={handleLoginSubmit} className="landing-form">
+                <form onSubmit={handleLoginSubmit} className="mt-6 space-y-4">
                   <div>
-                    <label htmlFor="login-email" className="landing-label">
+                    <label htmlFor="login-email" className="block text-xs font-medium text-[#a3a9b8]">
                       Email
                     </label>
                     <input
@@ -130,12 +128,12 @@ function LoginPage({ onLoginSuccess }) {
                       onChange={(e) => setLoginEmail(e.target.value)}
                       placeholder="you@university.edu"
                       disabled={loading}
-                      className="input-field landing-input mt-1.5 w-full rounded-lg px-3.5 py-2 text-xs"
+                      className="input-field mt-1.5 w-full rounded-lg px-3.5 py-2 text-xs text-[#eef0f5]"
                     />
                   </div>
 
                   <div>
-                    <label htmlFor="login-password" className="landing-label">
+                    <label htmlFor="login-password" className="block text-xs font-medium text-[#a3a9b8]">
                       Password
                     </label>
                     <input
@@ -148,12 +146,12 @@ function LoginPage({ onLoginSuccess }) {
                       onChange={(e) => setLoginPassword(e.target.value)}
                       placeholder="••••••••"
                       disabled={loading}
-                      className="input-field landing-input mt-1.5 w-full rounded-lg px-3.5 py-2 text-xs"
+                      className="input-field mt-1.5 w-full rounded-lg px-3.5 py-2 text-xs text-[#eef0f5]"
                     />
                   </div>
 
                   {error && (
-                    <div className="landing-error">
+                    <div className="rounded-lg border border-red-500/20 bg-red-950/20 p-2.5 text-xs text-red-300">
                       {error}
                     </div>
                   )}
@@ -161,15 +159,15 @@ function LoginPage({ onLoginSuccess }) {
                   <button
                     type="submit"
                     disabled={loading}
-                    className="btn-primary landing-submit mt-2 inline-flex h-11 w-full items-center justify-center rounded-lg text-sm disabled:opacity-50"
+                    className="btn-primary mt-2 inline-flex h-9 w-full items-center justify-center rounded-lg text-xs disabled:opacity-50"
                   >
                     {loading ? 'Signing in...' : 'Sign in'}
                   </button>
                 </form>
               ) : (
-                <form onSubmit={handleSignupSubmit} className="landing-form">
+                <form onSubmit={handleSignupSubmit} className="mt-6 space-y-4">
                   <div>
-                    <label htmlFor="signup-name" className="landing-label">
+                    <label htmlFor="signup-name" className="block text-xs font-medium text-[#a3a9b8]">
                       Full name
                     </label>
                     <input
@@ -182,12 +180,12 @@ function LoginPage({ onLoginSuccess }) {
                       onChange={(e) => setSignupFullName(e.target.value)}
                       placeholder="Alex Morgan"
                       disabled={loading}
-                      className="input-field landing-input mt-1.5 w-full rounded-lg px-3.5 py-2 text-xs"
+                      className="input-field mt-1.5 w-full rounded-lg px-3.5 py-2 text-xs text-[#eef0f5]"
                     />
                   </div>
 
                   <div>
-                    <label htmlFor="signup-email" className="landing-label">
+                    <label htmlFor="signup-email" className="block text-xs font-medium text-[#a3a9b8]">
                       Email
                     </label>
                     <input
@@ -200,12 +198,12 @@ function LoginPage({ onLoginSuccess }) {
                       onChange={(e) => setSignupEmail(e.target.value)}
                       placeholder="you@university.edu"
                       disabled={loading}
-                      className="input-field landing-input mt-1.5 w-full rounded-lg px-3.5 py-2 text-xs"
+                      className="input-field mt-1.5 w-full rounded-lg px-3.5 py-2 text-xs text-[#eef0f5]"
                     />
                   </div>
 
                   <div>
-                    <label htmlFor="signup-password" className="landing-label">
+                    <label htmlFor="signup-password" className="block text-xs font-medium text-[#a3a9b8]">
                       Password
                     </label>
                     <input
@@ -218,43 +216,51 @@ function LoginPage({ onLoginSuccess }) {
                       onChange={(e) => setSignupPassword(e.target.value)}
                       placeholder="••••••••"
                       disabled={loading}
-                      className="input-field landing-input mt-1.5 w-full rounded-lg px-3.5 py-2 text-xs"
+                      className="input-field mt-1.5 w-full rounded-lg px-3.5 py-2 text-xs text-[#eef0f5]"
                     />
                   </div>
 
                   <div>
-                    <span className="landing-label mb-2">
+                    <span className="block text-xs font-medium text-[#a3a9b8] mb-2">
                       Role
                     </span>
                     <div className="grid grid-cols-2 gap-3">
                       <button
                         type="button"
                         onClick={() => setSignupRole('student')}
-                        className={`landing-role-option ${signupRole === 'student' ? 'is-selected' : ''}`}
+                        className={`rounded-lg p-3 text-left transition-colors flex flex-col justify-between ${
+                          signupRole === 'student'
+                            ? 'border border-[#eef0f5] bg-[#1a1e28] text-[#eef0f5]'
+                            : 'border border-[rgba(238,240,245,0.08)] bg-[#07080d] text-[#7a8296] hover:text-[#eef0f5]'
+                        }`}
                       >
-                        <Icon name="student" className="h-5 w-5" />
+                        <Icon name="student" className="h-4 w-4 text-[#a3a9b8]" />
                         <div className="mt-3">
-                          <p>Student</p>
-                          <small>Solve visual graph tasks</small>
+                          <p className="text-xs font-medium text-[#eef0f5]">Student</p>
+                          <p className="text-[11px] text-[#7a8296] mt-0.5">Solve visual graph tasks</p>
                         </div>
                       </button>
 
                       <button
                         type="button"
                         onClick={() => setSignupRole('teacher')}
-                        className={`landing-role-option ${signupRole === 'teacher' ? 'is-selected' : ''}`}
+                        className={`rounded-lg p-3 text-left transition-colors flex flex-col justify-between ${
+                          signupRole === 'teacher'
+                            ? 'border border-[#eef0f5] bg-[#1a1e28] text-[#eef0f5]'
+                            : 'border border-[rgba(238,240,245,0.08)] bg-[#07080d] text-[#7a8296] hover:text-[#eef0f5]'
+                        }`}
                       >
-                        <Icon name="teacher" className="h-5 w-5" />
+                        <Icon name="teacher" className="h-4 w-4 text-[#a3a9b8]" />
                         <div className="mt-3">
-                          <p>Teacher</p>
-                          <small>Create classes and tasks</small>
+                          <p className="text-xs font-medium text-[#eef0f5]">Teacher</p>
+                          <p className="text-[11px] text-[#7a8296] mt-0.5">Create classes and tasks</p>
                         </div>
                       </button>
                     </div>
                   </div>
 
                   {error && (
-                    <div className="landing-error">
+                    <div className="rounded-lg border border-red-500/20 bg-red-950/20 p-2.5 text-xs text-red-300">
                       {error}
                     </div>
                   )}
@@ -262,7 +268,7 @@ function LoginPage({ onLoginSuccess }) {
                   <button
                     type="submit"
                     disabled={loading}
-                    className="btn-primary landing-submit mt-2 inline-flex h-11 w-full items-center justify-center rounded-lg text-sm disabled:opacity-50"
+                    className="btn-primary mt-2 inline-flex h-9 w-full items-center justify-center rounded-lg text-xs disabled:opacity-50"
                   >
                     {loading ? 'Creating account...' : 'Create account'}
                   </button>
