@@ -3,6 +3,65 @@ import { BrandMark, Icon, UserIdenticon } from './Icons.jsx'
 import { getClassAnalytics, gradeStudentTask, getStudentSubmission } from '../services/api.js'
 import { NODE_CONFIGS } from './GraphEditor.jsx'
 
+function TypewriterText({ text, speed = 42, onComplete }) {
+  const [displayedText, setDisplayedText] = useState('')
+  const [isTyping, setIsTyping] = useState(true)
+
+  useEffect(() => {
+    if (!text) {
+      setDisplayedText('')
+      setIsTyping(false)
+      return
+    }
+
+    setDisplayedText('')
+    setIsTyping(true)
+
+    let currentIndex = 0
+    let timeoutId
+
+    function typeNextChar() {
+      if (currentIndex >= text.length) {
+        setDisplayedText(text)
+        setIsTyping(false)
+        if (onComplete) onComplete()
+        return
+      }
+
+      currentIndex += 1
+      setDisplayedText(text.slice(0, currentIndex))
+
+      // Subtle dynamic variation (deliberate pause on punctuation) to feel authentically stream-generated
+      const lastChar = text[currentIndex - 1]
+      let delay = speed
+      if (lastChar === '.' || lastChar === '!' || lastChar === '?') {
+        delay = speed * 4.5
+      } else if (lastChar === ',' || lastChar === ';' || lastChar === ':') {
+        delay = speed * 2.5
+      } else if (lastChar === ' ') {
+        delay = speed * 1.3
+      } else {
+        delay = speed + (Math.random() * 12 - 6)
+      }
+
+      timeoutId = setTimeout(typeNextChar, delay)
+    }
+
+    timeoutId = setTimeout(typeNextChar, 180)
+
+    return () => clearTimeout(timeoutId)
+  }, [text, speed])
+
+  return (
+    <span>
+      {displayedText}
+      {isTyping && (
+        <span className="inline-block w-1.5 h-3 ml-0.5 bg-[#38bdf8] animate-pulse align-middle" />
+      )}
+    </span>
+  )
+}
+
 export function ClassAnalyticsModal({ classId, className, token, tasks, onClose }) {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -396,11 +455,14 @@ export function ClassAnalyticsModal({ classId, className, token, tasks, onClose 
                   {analyticsData?.insight?.objective_summary && (
                     <div className="rounded-xl border border-[rgba(238,240,245,0.06)] bg-[#11141c] p-4 space-y-2.5">
                       <div className="flex items-center justify-between">
-                        <span className="text-xs font-medium text-[#eef0f5]">Class Insights</span>
-                        <span className="text-[10px] text-[#7a8296]">Real-time synthesis</span>
+                        <div className="flex items-center gap-2">
+                          <BrandMark className="h-3.5 w-3.5 text-[#38bdf8]" />
+                          <span className="text-xs font-medium text-[#eef0f5]">Class Insights</span>
+                        </div>
+                        <span className="text-[10px] text-[#7a8296] font-mono">Real-time AI synthesis</span>
                       </div>
                       <p className="text-xs text-[#a3a9b8] leading-relaxed">
-                        {analyticsData.insight.objective_summary}
+                        <TypewriterText text={analyticsData.insight.objective_summary} speed={38} />
                       </p>
                       {analyticsData.insight.recommendations?.length > 0 && (
                         <div className="border-t border-[rgba(238,240,245,0.06)] pt-2.5 space-y-1">
