@@ -10,17 +10,9 @@ export const TASK_TEMPLATES = [
     theory: 'A loop visits each element in an iterable collection one at a time. A counter variable stores the accumulated sum and increments on each step.',
     starter_graph: {
       nodes: [
-        { id: 'b1', type: 'variable', label: 'Initialize Counter', varName: 'count', initialValue: '0', isStart: true, x: 80, y: 80 },
-        { id: 'b2', type: 'loop', label: 'For each item in items', iteratorVar: 'item', collection: 'items', x: 80, y: 200, bodyNext: 'b3', afterLoop: 'b4' },
-        { id: 'b3', type: 'operation', label: 'Increment Counter', targetVar: 'count', op: '+=', expression: '1', x: 340, y: 200, next: 'b2' },
-        { id: 'b4', type: 'output', label: 'Return Count', expression: 'count', x: 80, y: 340 },
+        { id: 'node_start', type: 'start', isStart: true, x: 80, y: 120 },
       ],
-      edges: [
-        { id: 'e1', from: 'b1', to: 'b2' },
-        { id: 'e2', from: 'b2', to: 'b3', label: 'loop body' },
-        { id: 'e3', from: 'b3', to: 'b2', label: 'repeat' },
-        { id: 'e4', from: 'b2', to: 'b4', label: 'completed' },
-      ],
+      edges: [],
     },
     test_cases: [
       { input: { items: [1, 2, 3] }, expected_output: 3 },
@@ -35,17 +27,9 @@ export const TASK_TEMPLATES = [
     theory: 'Accumulation initializes an accumulator variable to 0. During each pass, the current element is added to the running sum.',
     starter_graph: {
       nodes: [
-        { id: 'b1', type: 'variable', label: 'Initialize Sum', varName: 'total', initialValue: '0', isStart: true, x: 80, y: 80 },
-        { id: 'b2', type: 'loop', label: 'For each item in items', iteratorVar: 'item', collection: 'items', x: 80, y: 200, bodyNext: 'b3', afterLoop: 'b4' },
-        { id: 'b3', type: 'operation', label: 'Add item to total', targetVar: 'total', op: '+=', expression: 'item', x: 340, y: 200, next: 'b2' },
-        { id: 'b4', type: 'output', label: 'Return Total', expression: 'total', x: 80, y: 340 },
+        { id: 'node_start', type: 'start', isStart: true, x: 80, y: 120 },
       ],
-      edges: [
-        { id: 'e1', from: 'b1', to: 'b2' },
-        { id: 'e2', from: 'b2', to: 'b3', label: 'loop body' },
-        { id: 'e3', from: 'b3', to: 'b2', label: 'repeat' },
-        { id: 'e4', from: 'b2', to: 'b4', label: 'completed' },
-      ],
+      edges: [],
     },
     test_cases: [
       { input: { items: [1, 2, 3] }, expected_output: 6 },
@@ -60,19 +44,9 @@ export const TASK_TEMPLATES = [
     theory: 'To find a maximum, track the largest number seen so far. For each number in the list, if it exceeds the current maximum, update the tracker.',
     starter_graph: {
       nodes: [
-        { id: 'b1', type: 'variable', label: 'Set initial max', varName: 'maxVal', initialValue: 'items[0] || 0', isStart: true, x: 80, y: 80 },
-        { id: 'b2', type: 'loop', label: 'For item in items', iteratorVar: 'item', collection: 'items', x: 80, y: 200, bodyNext: 'b3', afterLoop: 'b4' },
-        { id: 'b3', type: 'branch', label: 'If item > maxVal', condition: 'item > maxVal', x: 340, y: 200, trueNext: 'b3_update', falseNext: 'b2' },
-        { id: 'b3_update', type: 'operation', label: 'maxVal = item', targetVar: 'maxVal', op: '=', expression: 'item', x: 560, y: 200, next: 'b2' },
-        { id: 'b4', type: 'output', label: 'Return maxVal', expression: 'maxVal', x: 80, y: 340 },
+        { id: 'node_start', type: 'start', isStart: true, x: 80, y: 120 },
       ],
-      edges: [
-        { id: 'e1', from: 'b1', to: 'b2' },
-        { id: 'e2', from: 'b2', to: 'b3', label: 'loop body' },
-        { id: 'e3', from: 'b3', to: 'b3_update', label: 'true' },
-        { id: 'e4', from: 'b3_update', to: 'b2', label: 'repeat' },
-        { id: 'e5', from: 'b2', to: 'b4', label: 'completed' },
-      ],
+      edges: [],
     },
     test_cases: [
       { input: { items: [4, 12, 8, 3] }, expected_output: 12 },
@@ -96,12 +70,20 @@ export async function generateAITask(topic) {
   const systemPrompt = `You are an expert computer science pedagogy assistant for Nudge, a visual pseudocode educational platform.
 Given an algorithmic prompt from an instructor, generate a structured educational programming assignment in strict JSON.
 
-Supported Node Types:
-1. "variable": { id: "b1", type: "variable", label: "Init X", varName: "val", initialValue: "0", isStart: true, x: 80, y: 80 }
-2. "loop": { id: "b2", type: "loop", label: "For each x in items", iteratorVar: "x", collection: "items", x: 80, y: 200, bodyNext: "b3", afterLoop: "b4" }
-3. "branch": { id: "b3", type: "branch", label: "Check Condition", condition: "x % 2 === 0", x: 340, y: 200, trueNext: "b4", falseNext: "b2" }
-4. "operation": { id: "b4", type: "operation", label: "Assign/Mutate", targetVar: "val", op: "+=", expression: "x", x: 540, y: 200, next: "b2" }
-5. "output": { id: "b5", type: "output", label: "Return Final Result", expression: "val", x: 80, y: 380 }
+IMPORTANT PEDAGOGICAL RULE:
+Students must solve the problem themselves! Therefore:
+1. "starter_graph" MUST ONLY contain the initial entry/start node:
+   { "nodes": [{ "id": "node_start", "type": "start", "isStart": true, "x": 80, "y": 120 }], "edges": [] }
+   DO NOT put the solution, loop blocks, or calculation blocks in starter_graph!
+2. Put the full working model solution into "reference_graph" so the instructor and AI tutor can use it for verification and hint guidance.
+
+Supported Node Types for reference_graph:
+1. "start": { id: "node_start", type: "start", isStart: true, x: 80, y: 120 }
+2. "variable": { id: "b1", type: "variable", varName: "total", initialValue: "0", x: 80, y: 260 }
+3. "loop": { id: "b2", type: "loop", iteratorVar: "item", collection: "items", x: 80, y: 420 }
+4. "branch": { id: "b3", type: "branch", condition: "item % 2 === 0", x: 380, y: 320 }
+5. "operation": { id: "b4", type: "operation", targetVar: "total", op: "+=", expression: "item", x: 380, y: 440 }
+6. "output": { id: "b5", type: "output", expression: "total", x: 380, y: 580 }
 
 Return only JSON matching this schema:
 {
@@ -110,6 +92,10 @@ Return only JSON matching this schema:
   "description": string,
   "theory": string,
   "starter_graph": {
+    "nodes": Array<Node>,
+    "edges": Array<{ id: string, from: string, to: string, label?: string }>
+  },
+  "reference_graph": {
     "nodes": Array<Node>,
     "edges": Array<{ id: string, from: string, to: string, label?: string }>
   },
@@ -156,17 +142,19 @@ Return only JSON matching this schema:
   }
 
   const parsed = JSON.parse(content)
-  if (!parsed.title || !parsed.starter_graph || !Array.isArray(parsed.test_cases)) {
+  if (!parsed.title || !Array.isArray(parsed.test_cases)) {
     throw new Error('Generated response was missing required task structure.')
   }
 
-  // Ensure all generated nodes have reasonable spaced positions so they don't stack at 0,0
-  if (Array.isArray(parsed.starter_graph.nodes)) {
-    parsed.starter_graph.nodes = parsed.starter_graph.nodes.map((node, idx) => {
-      let x = typeof node.x === 'number' && Number.isFinite(node.x) && node.x > 0 ? node.x : (80 + (idx % 2) * 260)
-      let y = typeof node.y === 'number' && Number.isFinite(node.y) && node.y > 0 ? node.y : (80 + Math.floor(idx / 2) * 140)
-      return { ...node, x, y }
-    })
+  // Ensure reference_graph preserves the complete solution for teachers/AI tutor
+  if (!parsed.reference_graph && parsed.starter_graph) {
+    parsed.reference_graph = parsed.starter_graph
+  }
+
+  // Ensure starter_graph gives students a clean workspace with just the Start block
+  parsed.starter_graph = {
+    nodes: [{ id: 'node_start', type: 'start', isStart: true, x: 80, y: 120 }],
+    edges: [],
   }
 
   return parsed

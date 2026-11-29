@@ -15,17 +15,9 @@ export function TaskCreatorModal({ classId, token, onClose, onTaskCreated }) {
   const [aiGenerating, setAiGenerating] = useState(false)
 
   const [starterNodes, setStarterNodes] = useState([
-    { id: 'b1', type: 'variable', label: 'Init counter', varName: 'count', initialValue: '0', isStart: true, x: 80, y: 80 },
-    { id: 'b2', type: 'loop', label: 'For each item', iteratorVar: 'item', collection: 'items', x: 80, y: 200, bodyNext: 'b3', afterLoop: 'b4' },
-    { id: 'b3', type: 'operation', label: 'Increment', targetVar: 'count', op: '+=', expression: '1', x: 340, y: 200, next: 'b2' },
-    { id: 'b4', type: 'output', label: 'Return count', expression: 'count', x: 80, y: 340 },
+    { id: 'node_start', type: 'start', isStart: true, x: 80, y: 120 },
   ])
-  const [starterEdges, setStarterEdges] = useState([
-    { id: 'e1', from: 'b1', to: 'b2' },
-    { id: 'e2', from: 'b2', to: 'b3' },
-    { id: 'e3', from: 'b3', to: 'b2' },
-    { id: 'e4', from: 'b2', to: 'b4' },
-  ])
+  const [starterEdges, setStarterEdges] = useState([])
 
   const [testCases, setTestCases] = useState([
     { inputStr: '[1, 2, 3]', expectedStr: '3' },
