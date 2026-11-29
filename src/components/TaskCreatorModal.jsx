@@ -43,10 +43,24 @@ export function TaskCreatorModal({ classId, token, onClose, onTaskCreated }) {
       setStarterNodes(generated.starter_graph?.nodes || [])
       setStarterEdges(generated.starter_graph?.edges || [])
       setTestCases(
-        (generated.test_cases || []).map((tc) => ({
-          inputStr: JSON.stringify(tc.input?.items ?? tc.input ?? []),
-          expectedStr: JSON.stringify(tc.expected_output ?? null),
-        }))
+        (generated.test_cases || []).map((tc) => {
+          let str = ''
+          if (tc.input && typeof tc.input === 'object' && !Array.isArray(tc.input)) {
+            // If it's a single { items: [...] } object, show the array directly for clean editing, otherwise show full object
+            const keys = Object.keys(tc.input)
+            if (keys.length === 1 && keys[0] === 'items') {
+              str = JSON.stringify(tc.input.items)
+            } else {
+              str = JSON.stringify(tc.input)
+            }
+          } else {
+            str = JSON.stringify(tc.input ?? [])
+          }
+          return {
+            inputStr: str,
+            expectedStr: JSON.stringify(tc.expected_output ?? null),
+          }
+        })
       )
       setActiveTab('meta')
     } catch (err) {
@@ -64,10 +78,23 @@ export function TaskCreatorModal({ classId, token, onClose, onTaskCreated }) {
     setStarterNodes(tpl.starter_graph.nodes)
     setStarterEdges(tpl.starter_graph.edges)
     setTestCases(
-      tpl.test_cases.map((tc) => ({
-        inputStr: JSON.stringify(tc.input.items),
-        expectedStr: JSON.stringify(tc.expected_output),
-      }))
+      tpl.test_cases.map((tc) => {
+        let str = ''
+        if (tc.input && typeof tc.input === 'object' && !Array.isArray(tc.input)) {
+          const keys = Object.keys(tc.input)
+          if (keys.length === 1 && keys[0] === 'items') {
+            str = JSON.stringify(tc.input.items)
+          } else {
+            str = JSON.stringify(tc.input)
+          }
+        } else {
+          str = JSON.stringify(tc.input ?? [])
+        }
+        return {
+          inputStr: str,
+          expectedStr: JSON.stringify(tc.expected_output ?? null),
+        }
+      })
     )
   }
 
@@ -312,7 +339,7 @@ export function TaskCreatorModal({ classId, token, onClose, onTaskCreated }) {
                   >
                     <span className="font-mono text-xs text-[#7a8296] w-6 shrink-0">#{idx + 1}</span>
                     <div className="flex-1">
-                      <label className="block text-[10px] text-[#7a8296]">Input array</label>
+                      <label className="block text-[10px] text-[#7a8296]">Input (e.g. [1, 2, 3] or &#123;"nums": [2, 7, 11, 15], "target": 9&#125;)</label>
                       <input
                         type="text"
                         value={tc.inputStr}

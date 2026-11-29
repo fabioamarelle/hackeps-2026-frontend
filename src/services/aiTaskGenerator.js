@@ -54,6 +54,23 @@ export const TASK_TEMPLATES = [
       { input: { items: [7] }, expected_output: 7 },
     ],
   },
+  {
+    title: 'Two Sum Target Matcher',
+    concept_tag: 'hash_and_search',
+    description: 'Given an array of numbers `nums` and an integer `target`, return true if any two distinct numbers sum up to `target`.',
+    theory: 'Two sum requires searching for complementary pairs (x + y == target). Both the array of numbers `nums` and the goal integer `target` are provided as starting task inputs.',
+    starter_graph: {
+      nodes: [
+        { id: 'node_start', type: 'start', isStart: true, x: 80, y: 120 },
+      ],
+      edges: [],
+    },
+    test_cases: [
+      { input: { nums: [2, 7, 11, 15], target: 9 }, expected_output: true },
+      { input: { nums: [3, 2, 4], target: 6 }, expected_output: true },
+      { input: { nums: [3, 3], target: 7 }, expected_output: false },
+    ],
+  },
 ]
 
 /**
@@ -85,6 +102,12 @@ Supported Node Types for reference_graph:
 5. "operation": { id: "b4", type: "operation", targetVar: "total", op: "+=", expression: "item", x: 380, y: 440 }
 6. "output": { id: "b5", type: "output", expression: "total", x: 380, y: 580 }
 
+Multi-variable Inputs Support:
+If the problem requires multiple inputs (for example, Two Sum needs both an array of numbers and a target value), "input" MUST be an object with multiple keys, e.g.:
+{ "nums": [2, 7, 11, 15], "target": 9 }
+If it only requires a single collection/array, use:
+{ "items": [1, 2, 3] }
+
 Return only JSON matching this schema:
 {
   "title": string,
@@ -100,7 +123,7 @@ Return only JSON matching this schema:
     "edges": Array<{ id: string, from: string, to: string, label?: string }>
   },
   "test_cases": Array<{
-    "input": { "items": Array<any> },
+    "input": Record<string, any>,
     "expected_output": any
   }>
 }`

@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { BrandMark, Icon, UserIdenticon } from './Icons.jsx'
 import { getClassAnalytics, gradeStudentTask, getStudentSubmission } from '../services/api.js'
+import { NODE_CONFIGS } from './GraphEditor.jsx'
 
 export function ClassAnalyticsModal({ classId, className, token, tasks, onClose }) {
   const [loading, setLoading] = useState(true)
@@ -472,13 +473,15 @@ export function ClassAnalyticsModal({ classId, className, token, tasks, onClose 
                               </div>
 
                               <div className="col-span-4 flex items-center justify-end gap-2">
-                                <button
-                                  type="button"
-                                  onClick={() => handleInspectCode(student)}
-                                  className="rounded border border-[rgba(238,240,245,0.08)] bg-[#11141c] px-2 py-1 text-xs text-[#38bdf8] hover:bg-[#1a1e28] hover:border-[#38bdf8]/40 transition-colors"
-                                >
-                                  View code &rarr;
-                                </button>
+                                {selectedTaskFilter && (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleInspectCode(student)}
+                                    className="rounded border border-[rgba(238,240,245,0.08)] bg-[#11141c] px-2 py-1 text-xs text-[#38bdf8] hover:bg-[#1a1e28] hover:border-[#38bdf8]/40 transition-colors"
+                                  >
+                                    View code &rarr;
+                                  </button>
+                                )}
                                 {currentGrade !== undefined && currentGrade !== null ? (
                                   <button
                                     type="button"
@@ -521,10 +524,174 @@ export function ClassAnalyticsModal({ classId, className, token, tasks, onClose 
           )}
         </div>
 
-        {/* Modal Grading Sub-dialog */}
+        {/* Modal: Teacher Inspect Student Code (Read-Only) */}
+        {viewingSubmission && (
+          <div className="fixed inset-0 z-60 flex items-center justify-center bg-black/85 p-4">
+            <div className="surface-card flex h-[90vh] w-full max-w-5xl flex-col rounded-xl border border-[rgba(238,240,245,0.14)] overflow-hidden shadow-2xl">
+              <div className="flex items-center justify-between border-b border-[rgba(238,240,245,0.08)] bg-[#07080d] px-5 py-3">
+                <div className="flex items-center gap-2.5">
+                  <UserIdenticon seed={viewingSubmission.student?.student_id || 'student'} size={22} className="rounded-full" />
+                  <div>
+                    <h4 className="text-xs font-semibold text-[#eef0f5]">
+                      {viewingSubmission.studentName}'s Implementation
+                    </h4>
+                    <span className="text-[10px] text-[#7a8296] font-mono">Live student canvas reconstruction</span>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-3">
+                  <span className={`font-mono text-xs px-2 py-0.5 rounded ${
+                    viewingSubmission.status === 'solved' ? 'bg-emerald-500/20 text-emerald-400' : 'bg-amber-500/20 text-amber-400'
+                  }`}>
+                    {viewingSubmission.status === 'solved' ? 'Solved' : 'In Progress'}
+                  </span>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setGradingStudent({
+                        ...viewingSubmission.student,
+                        student_name: viewingSubmission.studentName,
+                        current_grade: viewingSubmission.teacher_grade,
+                      })
+                      setGradeInput(viewingSubmission.teacher_grade !== null && viewingSubmission.teacher_grade !== undefined ? String(viewingSubmission.teacher_grade) : '10')
+                      setFeedbackInput(viewingSubmission.teacher_feedback || '')
+                    }}
+                    className="btn-primary rounded-lg px-2.5 py-1 text-xs"
+                  >
+                    Grade this submission
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setViewingSubmission(null)}
+                    title="Close"
+                    className="flex h-5 w-5 items-center justify-center rounded bg-rose-500/10 text-rose-400 border border-rose-500/20 hover:bg-rose-500/20 hover:text-rose-300 transition-colors text-xs font-semibold"
+                  >
+                    &times;
+                  </button>
+                </div>
+              </div>
+
+              <div className="relative flex-1 overflow-hidden bg-[#07080d] bg-subtle-grid">
+                {submissionLoading ? (
+                  <div className="h-full flex flex-col items-center justify-center gap-2 text-[#7a8296] text-xs">
+                    <Icon name="spinner" className="h-5 w-5 animate-spin text-[#38bdf8]" />
+                    <span>Loading student graph submission...</span>
+                  </div>
+                ) : submissionError ? (
+                  <div className="p-6">
+                    <div className="rounded-lg border border-red-500/20 bg-red-950/20 p-4 text-xs text-red-300">
+                      {submissionError}
+                    </div>
+                  </div>
+                ) : !viewingSubmission.graph?.nodes || viewingSubmission.graph.nodes.length === 0 ? (
+                  <div className="h-full flex items-center justify-center text-xs text-[#7a8296]">
+                    This student has not placed any blocks for this task yet.
+                  </div>
+                ) : (
+                  <div className="relative h-full w-full overflow-auto p-8">
+                    <div className="relative min-h-[600px] min-w-[800px]">
+                      {/* Wires */}
+                      <svg className="absolute inset-0 h-full w-full pointer-events-none z-0 overflow-visible">
+                        <defs>
+                          <marker
+                            id="view-wire-arrow"
+                            viewBox="0 0 10 10"
+                            refX="6"
+                            refY="5"
+                            markerWidth="5"
+                            markerHeight="5"
+                            orient="auto-start-reverse"
+                          >
+                            <path d="M 0 1 L 8 5 L 0 9 z" fill="#38bdf8" />
+                          </marker>
+                        </defs>
+                        {Array.isArray(viewingSubmission.graph.edges) && viewingSubmission.graph.edges.map((e, idx) => {
+                          const fromN = viewingSubmission.graph.nodes.find((n) => n.id === (e.fromNode || e.from))
+                          const toN = viewingSubmission.graph.nodes.find((n) => n.id === (e.toNode || e.to))
+                          if (!fromN || !toN) return null
+
+                          const fromW = fromN.width || 240
+                          const portOffset = e.fromPort === 'completed' || e.fromPort === 'false' ? 74 : 50
+                          const x1 = (fromN.x || 0) + fromW
+                          const y1 = (fromN.y || 0) + portOffset
+                          const x2 = toN.x || 0
+                          const y2 = (toN.y || 0) + 32
+
+                          let pathD
+                          if (e.ctrlPoint && typeof e.ctrlPoint.x === 'number') {
+                            pathD = `M ${x1} ${y1} Q ${e.ctrlPoint.x} ${e.ctrlPoint.y}, ${x2} ${y2}`
+                          } else {
+                            const dx = Math.max(Math.abs(x2 - x1) * 0.45, 30)
+                            pathD = `M ${x1} ${y1} C ${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2} ${y2}`
+                          }
+
+                          return (
+                            <path
+                              key={idx}
+                              d={pathD}
+                              fill="none"
+                              stroke="#38bdf8"
+                              strokeWidth="2"
+                              opacity="0.85"
+                              markerEnd="url(#view-wire-arrow)"
+                            />
+                          )
+                        })}
+                      </svg>
+
+                      {/* Nodes */}
+                      {viewingSubmission.graph.nodes.map((node, i) => {
+                        const cfg = NODE_CONFIGS[node.type] || NODE_CONFIGS.variable
+                        return (
+                          <div
+                            key={node.id || i}
+                            style={{
+                              transform: `translate(${node.x || 0}px, ${node.y || 0}px)`,
+                              width: node.width ? `${node.width}px` : '240px',
+                            }}
+                            className={`absolute rounded-lg border bg-[#0e111a] ${cfg.accentBorder} shadow-lg z-10 box-border`}
+                          >
+                            <div className={`flex items-center justify-between px-3 py-1.5 rounded-t-lg ${cfg.headerBg}`}>
+                              <div className="flex items-center gap-1.5">
+                                <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: cfg.dotColor }} />
+                                <span className="text-xs font-medium">{cfg.title}</span>
+                              </div>
+                            </div>
+                            <div className="p-3 text-xs leading-relaxed space-y-1 text-[#eef0f5] font-mono">
+                              {node.type === 'start' && <p className="text-[#7a8296] text-[11px]">Workflow begins here</p>}
+                              {node.type === 'variable' && (
+                                <p><span className="text-[#7a8296]">var:</span> {node.varName || 'total'} = <span className="text-emerald-400">{node.initialValue || '0'}</span></p>
+                              )}
+                              {node.type === 'loop' && (
+                                <p><span className="text-[#7a8296]">for</span> {node.iteratorVar || 'item'} <span className="text-[#7a8296]">in</span> {node.collection || 'items'}</p>
+                              )}
+                              {node.type === 'condition' && (
+                                <p><span className="text-[#7a8296]">if:</span> {node.condition || 'true'}</p>
+                              )}
+                              {node.type === 'operation' && (
+                                <p>{node.targetVar || 'var'} {node.op || '+='} {node.expression || '1'}</p>
+                              )}
+                              {node.type === 'output' && (
+                                <p><span className="text-[#7a8296]">return:</span> <span className="text-emerald-400">{node.expression || 'total'}</span></p>
+                              )}
+                            </div>
+                          </div>
+                        )
+                      })}
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Modal Grading Sub-dialog - High z-index to appear ABOVE the submission view */}
         {gradingStudent && (
-          <div className="fixed inset-0 z-60 flex items-center justify-center bg-black/80 p-4">
-            <div className="surface-card w-full max-w-sm rounded-xl p-5 border border-[rgba(238,240,245,0.12)]">
+          <div className="fixed inset-0 z-80 flex items-center justify-center bg-black/80 p-4">
+            <div className="surface-card w-full max-w-sm rounded-xl p-5 border border-[rgba(238,240,245,0.12)] shadow-2xl">
               <div className="flex items-center justify-between border-b border-[rgba(238,240,245,0.08)] pb-2.5">
                 <h4 className="text-xs font-medium text-[#eef0f5]">
                   Grade: {gradingStudent.student_name}
@@ -589,128 +756,6 @@ export function ClassAnalyticsModal({ classId, className, token, tasks, onClose 
                   </button>
                 </div>
               </form>
-            </div>
-          </div>
-        )}
-        {/* Modal: Teacher Inspect Student Code (Read-Only) */}
-        {viewingSubmission && (
-          <div className="fixed inset-0 z-70 flex items-center justify-center bg-black/85 p-4">
-            <div className="surface-card flex max-h-[88vh] w-full max-w-3xl flex-col rounded-xl border border-[rgba(238,240,245,0.14)] overflow-hidden shadow-2xl">
-              <div className="flex items-center justify-between border-b border-[rgba(238,240,245,0.08)] bg-[#07080d] px-5 py-3">
-                <div className="flex items-center gap-2.5">
-                  <UserIdenticon seed={viewingSubmission.student?.student_id || 'student'} size={22} className="rounded-full" />
-                  <div>
-                    <h4 className="text-xs font-semibold text-[#eef0f5]">
-                      {viewingSubmission.studentName}'s Implementation
-                    </h4>
-                    <span className="text-[10px] text-[#7a8296] font-mono">Read-only student canvas snapshot</span>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-3">
-                  <span className={`font-mono text-xs px-2 py-0.5 rounded ${
-                    viewingSubmission.status === 'solved' ? 'bg-emerald-500/20 text-emerald-400' : 'bg-amber-500/20 text-amber-400'
-                  }`}>
-                    {viewingSubmission.status === 'solved' ? 'Solved' : 'In Progress'}
-                  </span>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setGradingStudent({
-                        ...viewingSubmission.student,
-                        student_name: viewingSubmission.studentName,
-                        current_grade: viewingSubmission.teacher_grade,
-                      })
-                      setGradeInput(viewingSubmission.teacher_grade !== null && viewingSubmission.teacher_grade !== undefined ? String(viewingSubmission.teacher_grade) : '10')
-                      setFeedbackInput(viewingSubmission.teacher_feedback || '')
-                    }}
-                    className="btn-primary rounded-lg px-2.5 py-1 text-xs"
-                  >
-                    Grade this submission
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setViewingSubmission(null)}
-                    title="Close"
-                    className="flex h-5 w-5 items-center justify-center rounded bg-rose-500/10 text-rose-400 border border-rose-500/20 hover:bg-rose-500/20 hover:text-rose-300 transition-colors text-xs font-semibold"
-                  >
-                    &times;
-                  </button>
-                </div>
-              </div>
-
-              <div className="flex-1 overflow-y-auto p-5 bg-[#0b0d14] space-y-4">
-                {submissionLoading ? (
-                  <div className="py-20 flex flex-col items-center justify-center gap-2 text-[#7a8296] text-xs">
-                    <Icon name="spinner" className="h-5 w-5 animate-spin text-[#38bdf8]" />
-                    <span>Loading student graph submission...</span>
-                  </div>
-                ) : submissionError ? (
-                  <div className="rounded-lg border border-red-500/20 bg-red-950/20 p-4 text-xs text-red-300">
-                    {submissionError}
-                  </div>
-                ) : !viewingSubmission.graph?.nodes || viewingSubmission.graph.nodes.length === 0 ? (
-                  <div className="py-16 text-center text-xs text-[#7a8296]">
-                    This student has not placed any blocks for this task yet.
-                  </div>
-                ) : (
-                  <div>
-                    <div className="mb-3 flex items-center justify-between text-xs text-[#7a8296]">
-                      <span>{viewingSubmission.graph.nodes.length} blocks constructed • {viewingSubmission.graph.edges?.length || 0} connections</span>
-                      {viewingSubmission.teacher_grade !== null && viewingSubmission.teacher_grade !== undefined && (
-                        <span className="font-mono text-emerald-400">Current Grade: {viewingSubmission.teacher_grade} / 10</span>
-                      )}
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
-                      {viewingSubmission.graph.nodes.map((node, i) => (
-                        <div key={node.id || i} className="surface-card rounded-lg p-3 border border-[rgba(238,240,245,0.08)] bg-[#0e111a] font-mono text-xs">
-                          <div className="flex items-center justify-between pb-1.5 border-b border-[rgba(238,240,245,0.06)] text-[11px] text-[#7a8296]">
-                            <span className="capitalize text-[#38bdf8]">{node.type}</span>
-                            <span className="text-[10px] text-[#7a8296]">#{node.id}</span>
-                          </div>
-                          <div className="pt-2 text-[11px] text-[#eef0f5] space-y-1">
-                            {node.type === 'variable' && (
-                              <p>init <span className="text-[#38bdf8]">{node.varName || 'total'}</span> = <span className="text-amber-300">{node.initialValue || '0'}</span></p>
-                            )}
-                            {node.type === 'loop' && (
-                              <p>for <span className="text-[#38bdf8]">{node.iteratorVar || 'item'}</span> in <span className="text-amber-300">{node.collection || 'items'}</span></p>
-                            )}
-                            {node.type === 'condition' && (
-                              <p>if (<span className="text-[#38bdf8]">{node.condition || 'true'}</span>)</p>
-                            )}
-                            {node.type === 'operation' && (
-                              <p><span className="text-[#38bdf8]">{node.targetVar || 'val'}</span> {node.op || '+='} <span className="text-amber-300">{node.expression || '1'}</span></p>
-                            )}
-                            {node.type === 'output' && (
-                              <p>return <span className="text-emerald-400">{node.expression || 'total'}</span></p>
-                            )}
-                            {node.type === 'start' && (
-                              <p className="text-[#7a8296]">Entry point</p>
-                            )}
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-
-                    {/* Wires Overview */}
-                    {viewingSubmission.graph.edges?.length > 0 && (
-                      <div className="mt-4 pt-3 border-t border-[rgba(238,240,245,0.08)]">
-                        <span className="text-[11px] font-medium text-[#7a8296]">Wired Flow Pipeline:</span>
-                        <div className="mt-2 flex flex-wrap gap-1.5">
-                          {viewingSubmission.graph.edges.map((e, idx) => (
-                            <span key={idx} className="rounded bg-[#11141c] px-2 py-0.5 font-mono text-[10px] text-[#a3a9b8] border border-[rgba(238,240,245,0.06)]">
-                              {e.fromNode || e.from}:{e.fromPort || 'out'} &rarr; {e.toNode || e.to}
-                            </span>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
             </div>
           </div>
         )}

@@ -379,9 +379,12 @@ export function GraphEditor({ task, token, onBack, onSolved }) {
     setSelectedNodeId(node.id)
     setSelectedWireId(null)
     setDraggingNodeId(node.id)
+    const rect = canvasRef.current?.getBoundingClientRect()
+    const mouseX = rect ? e.clientX - rect.left : e.clientX
+    const mouseY = rect ? e.clientY - rect.top : e.clientY
     setDragOffset({
-      x: (e.clientX - pan.x) / zoom - node.x,
-      y: (e.clientY - pan.y) / zoom - node.y,
+      x: (mouseX - pan.x) / zoom - node.x,
+      y: (mouseY - pan.y) / zoom - node.y,
     })
   }
 
@@ -403,27 +406,37 @@ export function GraphEditor({ task, token, onBack, onSolved }) {
         prev.map((n) => (n.id === resizingNode.id ? { ...n, width: nextW, height: nextH } : n))
       )
     } else if (draggingWireHandle) {
-      const canvasX = Math.round((e.clientX - pan.x) / zoom)
-      const canvasY = Math.round((e.clientY - pan.y) / zoom)
-      setConnections((prev) =>
-        prev.map((c) =>
-          c.id === draggingWireHandle.connId
-            ? { ...c, ctrlPoint: { x: canvasX, y: canvasY } }
-            : c
+      const rect = canvasRef.current?.getBoundingClientRect()
+      if (rect) {
+        const mouseX = e.clientX - rect.left
+        const mouseY = e.clientY - rect.top
+        const canvasX = Math.round((mouseX - pan.x) / zoom)
+        const canvasY = Math.round((mouseY - pan.y) / zoom)
+        setConnections((prev) =>
+          prev.map((c) =>
+            c.id === draggingWireHandle.connId
+              ? { ...c, ctrlPoint: { x: canvasX, y: canvasY } }
+              : c
+          )
         )
-      )
+      }
     } else if (draggingNodeId) {
-      setNodes((prev) =>
-        prev.map((n) =>
-          n.id === draggingNodeId
-            ? {
-                ...n,
-                x: Math.round((e.clientX - pan.x) / zoom - dragOffset.x),
-                y: Math.round((e.clientY - pan.y) / zoom - dragOffset.y),
-              }
-            : n
+      const rect = canvasRef.current?.getBoundingClientRect()
+      if (rect) {
+        const mouseX = e.clientX - rect.left
+        const mouseY = e.clientY - rect.top
+        setNodes((prev) =>
+          prev.map((n) =>
+            n.id === draggingNodeId
+              ? {
+                  ...n,
+                  x: Math.round((mouseX - pan.x) / zoom - dragOffset.x),
+                  y: Math.round((mouseY - pan.y) / zoom - dragOffset.y),
+                }
+              : n
+          )
         )
-      )
+      }
     } else if (isPanning) {
       setPan({
         x: e.clientX - panStart.x,
@@ -846,96 +859,31 @@ export function GraphEditor({ task, token, onBack, onSolved }) {
                       <div className="space-y-2 w-full">
                         <p className="text-[11px] text-[#7a8296]">Workflow begins here</p>
                         
-                        {/* Auto-detected task inputs or user-defined starting variables */}
+                        {/* Auto-detected task input variables defined by teacher */}
                         <div className="rounded border border-[rgba(238,240,245,0.08)] bg-[#07080d]/60 p-2 space-y-1.5">
                           <div className="flex items-center justify-between text-[10px] text-[#7a8296] font-mono">
-                            <span>START VARIABLES</span>
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation()
-                                const currentVars = Array.isArray(node.startVars) ? node.startVars : []
-                                updateNodeField(node.id, {
-                                  startVars: [...currentVars, { name: `var_${currentVars.length + 1}`, value: '0' }]
-                                })
-                              }}
-                              className="text-[#38bdf8] hover:underline"
-                            >
-                              + Add Var
-                            </button>
+                            <span>TASK VARIABLES</span>
+                            <span className="text-[9px] text-[#7a8296]">(per test case)</span>
                           </div>
 
-                          {/* Show task input variables */}
+                          {/* Show task input variables by name */}
                           {effectiveTestCases?.[0]?.input && (
                             <div className="space-y-1">
                               {typeof effectiveTestCases[0].input === 'object' && !Array.isArray(effectiveTestCases[0].input) ? (
-                                Object.entries(effectiveTestCases[0].input).map(([k, v]) => (
-                                  <div key={k} className="flex items-center justify-between text-[11px] font-mono bg-[#11141c] px-2 py-0.5 rounded">
-                                    <span className="text-emerald-400">{k}</span>
-                                    <span className="text-[#a3a9b8] truncate max-w-[120px]" title={JSON.stringify(v)}>
-                                      {JSON.stringify(v)}
-                                    </span>
+                                Object.keys(effectiveTestCases[0].input).map((k) => (
+                                  <div key={k} className="flex items-center justify-between text-[11px] font-mono bg-[#11141c] px-2 py-1 rounded border border-[rgba(238,240,245,0.04)]">
+                                    <span className="text-emerald-400 font-medium">{k}</span>
+                                    <span className="text-[10px] text-[#7a8296] italic">input</span>
                                   </div>
                                 ))
                               ) : (
-                                <div className="flex items-center justify-between text-[11px] font-mono bg-[#11141c] px-2 py-0.5 rounded">
-                                  <span className="text-emerald-400">items</span>
-                                  <span className="text-[#a3a9b8] truncate max-w-[120px]">
-                                    {JSON.stringify(effectiveTestCases[0].input)}
-                                  </span>
+                                <div className="flex items-center justify-between text-[11px] font-mono bg-[#11141c] px-2 py-1 rounded border border-[rgba(238,240,245,0.04)]">
+                                  <span className="text-emerald-400 font-medium">items</span>
+                                  <span className="text-[10px] text-[#7a8296] italic">input</span>
                                 </div>
                               )}
                             </div>
                           )}
-
-                          {/* Show custom start variables if added */}
-                          {Array.isArray(node.startVars) && node.startVars.map((sv, idx) => (
-                            <div key={idx} className="flex items-center gap-1">
-                              <input
-                                type="text"
-                                value={sv.name}
-                                placeholder="name"
-                                onPointerDown={(e) => e.stopPropagation()}
-                                onMouseDown={(e) => e.stopPropagation()}
-                                onClick={(e) => e.stopPropagation()}
-                                onKeyDown={(e) => e.stopPropagation()}
-                                onChange={(e) => {
-                                  const updated = [...node.startVars]
-                                  updated[idx] = { ...updated[idx], name: e.target.value }
-                                  updateNodeField(node.id, { startVars: updated })
-                                }}
-                                className="input-field w-16 rounded px-1.5 py-0.5 font-mono text-[11px] text-[#eef0f5] bg-[#07080d]"
-                              />
-                              <span className="text-[#7a8296] text-[10px]">=</span>
-                              <input
-                                type="text"
-                                value={sv.value}
-                                placeholder="val"
-                                onPointerDown={(e) => e.stopPropagation()}
-                                onMouseDown={(e) => e.stopPropagation()}
-                                onClick={(e) => e.stopPropagation()}
-                                onKeyDown={(e) => e.stopPropagation()}
-                                onChange={(e) => {
-                                  const updated = [...node.startVars]
-                                  updated[idx] = { ...updated[idx], value: e.target.value }
-                                  updateNodeField(node.id, { startVars: updated })
-                                }}
-                                className="input-field min-w-0 flex-1 rounded px-1.5 py-0.5 font-mono text-[11px] text-[#eef0f5] bg-[#07080d]"
-                              />
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation()
-                                  updateNodeField(node.id, {
-                                    startVars: node.startVars.filter((_, i) => i !== idx)
-                                  })
-                                }}
-                                className="text-[#7a8296] hover:text-[#fda4af] text-xs px-1"
-                              >
-                                &times;
-                              </button>
-                            </div>
-                          ))}
                         </div>
                       </div>
                     )}
@@ -1289,8 +1237,8 @@ export function GraphEditor({ task, token, onBack, onSolved }) {
                       <circle
                         cx={midX}
                         cy={midY}
-                        r={isSelected ? 6 : 4}
-                        className="cursor-grab active:cursor-grabbing transition-transform hover:scale-125"
+                        r={isSelected ? 6 : 4.5}
+                        className="cursor-grab active:cursor-grabbing hover:opacity-90"
                         fill={isSelected ? '#fb7185' : '#38bdf8'}
                         stroke="#07080d"
                         strokeWidth="1.5"
