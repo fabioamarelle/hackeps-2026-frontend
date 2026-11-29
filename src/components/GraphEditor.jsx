@@ -304,6 +304,12 @@ export function GraphEditor({ task, token, onBack, onSolved }) {
     )
   }
 
+  function updateNodeField(nodeId, updates) {
+    setNodes((prev) =>
+      prev.map((n) => (n.id === nodeId ? { ...n, ...updates } : n))
+    )
+  }
+
   function handleAddNode(type) {
     const id = `node_${Date.now().toString().slice(-4)}`
     const spawnX = Math.round((-pan.x + 280) / zoom)
@@ -936,35 +942,127 @@ export function GraphEditor({ task, token, onBack, onSolved }) {
                     )}
 
                     {node.type === 'variable' && (
-                      <div className="text-[#a3a9b8]">
-                        Initialize <span className="font-mono text-[#eef0f5]">{node.varName || 'total'}</span> to <span className="font-mono text-[#eef0f5]">{node.initialValue || '0'}</span>
+                      <div className="space-y-1.5">
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-[11px] text-[#7a8296]">var:</span>
+                          <input
+                            type="text"
+                            value={node.varName ?? ''}
+                            placeholder="name (e.g. total)"
+                            onMouseDown={(e) => e.stopPropagation()}
+                            onClick={(e) => e.stopPropagation()}
+                            onChange={(e) => updateNodeField(node.id, { varName: e.target.value })}
+                            className="input-field flex-1 rounded px-1.5 py-0.5 font-mono text-xs text-[#eef0f5] bg-[#07080d]"
+                          />
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-[11px] text-[#7a8296]">=</span>
+                          <input
+                            type="text"
+                            value={node.initialValue ?? ''}
+                            placeholder="value (e.g. 0)"
+                            onMouseDown={(e) => e.stopPropagation()}
+                            onClick={(e) => e.stopPropagation()}
+                            onChange={(e) => updateNodeField(node.id, { initialValue: e.target.value })}
+                            className="input-field flex-1 rounded px-1.5 py-0.5 font-mono text-xs text-[#eef0f5] bg-[#07080d]"
+                          />
+                        </div>
                       </div>
                     )}
 
                     {node.type === 'loop' && (
-                      <div className="text-[#a3a9b8]">
-                        For each <span className="font-mono text-[#eef0f5]">{node.iteratorVar || 'item'}</span> in <span className="font-mono text-[#eef0f5]">{node.collection || 'items'}</span>
+                      <div className="space-y-1.5">
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-[11px] text-[#7a8296]">item:</span>
+                          <input
+                            type="text"
+                            value={node.iteratorVar ?? ''}
+                            placeholder="item"
+                            onMouseDown={(e) => e.stopPropagation()}
+                            onClick={(e) => e.stopPropagation()}
+                            onChange={(e) => updateNodeField(node.id, { iteratorVar: e.target.value })}
+                            className="input-field flex-1 rounded px-1.5 py-0.5 font-mono text-xs text-[#eef0f5] bg-[#07080d]"
+                          />
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-[11px] text-[#7a8296]">in:</span>
+                          <input
+                            type="text"
+                            value={node.collection ?? ''}
+                            placeholder="items"
+                            onMouseDown={(e) => e.stopPropagation()}
+                            onClick={(e) => e.stopPropagation()}
+                            onChange={(e) => updateNodeField(node.id, { collection: e.target.value })}
+                            className="input-field flex-1 rounded px-1.5 py-0.5 font-mono text-xs text-[#eef0f5] bg-[#07080d]"
+                          />
+                        </div>
                       </div>
                     )}
 
                     {node.type === 'condition' && (
-                      <div className="text-[#a3a9b8]">
-                        If <span className="font-mono text-[#eef0f5]">{node.condition || 'item > 0'}</span>
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-[11px] text-[#7a8296]">if:</span>
+                        <input
+                          type="text"
+                          value={node.condition ?? ''}
+                          placeholder="item > 0"
+                          onMouseDown={(e) => e.stopPropagation()}
+                          onClick={(e) => e.stopPropagation()}
+                          onChange={(e) => updateNodeField(node.id, { condition: e.target.value })}
+                          className="input-field flex-1 rounded px-1.5 py-0.5 font-mono text-xs text-[#eef0f5] bg-[#07080d]"
+                        />
                       </div>
                     )}
 
                     {node.type === 'operation' && (
-                      <div className="text-[#a3a9b8]">
-                        {node.op === '+=' ? 'Add' : (node.op === '-=' ? 'Subtract' : (node.op === '*=' ? 'Multiply' : 'Set'))}{' '}
-                        <span className="font-mono text-[#eef0f5]">{node.expression || 'item'}</span>{' '}
-                        {node.op === '=' ? 'to' : (node.op === '-=' ? 'from' : 'into')}{' '}
-                        <span className="font-mono text-[#eef0f5]">{node.targetVar || 'total'}</span>
+                      <div className="space-y-1.5">
+                        <div className="flex items-center gap-1">
+                          <input
+                            type="text"
+                            value={node.targetVar ?? ''}
+                            placeholder="var"
+                            onMouseDown={(e) => e.stopPropagation()}
+                            onClick={(e) => e.stopPropagation()}
+                            onChange={(e) => updateNodeField(node.id, { targetVar: e.target.value })}
+                            className="input-field w-16 rounded px-1.5 py-0.5 font-mono text-xs text-[#eef0f5] bg-[#07080d]"
+                          />
+                          <select
+                            value={node.op || '+='}
+                            onMouseDown={(e) => e.stopPropagation()}
+                            onClick={(e) => e.stopPropagation()}
+                            onChange={(e) => updateNodeField(node.id, { op: e.target.value })}
+                            className="input-field rounded px-1 py-0.5 font-mono text-xs text-[#eef0f5] bg-[#07080d]"
+                          >
+                            <option value="+=">+=</option>
+                            <option value="-=">-=</option>
+                            <option value="*=">*=</option>
+                            <option value="=">=</option>
+                          </select>
+                          <input
+                            type="text"
+                            value={node.expression ?? ''}
+                            placeholder="expr"
+                            onMouseDown={(e) => e.stopPropagation()}
+                            onClick={(e) => e.stopPropagation()}
+                            onChange={(e) => updateNodeField(node.id, { expression: e.target.value })}
+                            className="input-field flex-1 rounded px-1.5 py-0.5 font-mono text-xs text-[#eef0f5] bg-[#07080d]"
+                          />
+                        </div>
                       </div>
                     )}
 
                     {node.type === 'output' && (
-                      <div className="text-[#a3a9b8]">
-                        Return <span className="font-mono text-[#eef0f5]">{node.expression || 'total'}</span>
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-[11px] text-[#7a8296]">return:</span>
+                        <input
+                          type="text"
+                          value={node.expression ?? ''}
+                          placeholder="total"
+                          onMouseDown={(e) => e.stopPropagation()}
+                          onClick={(e) => e.stopPropagation()}
+                          onChange={(e) => updateNodeField(node.id, { expression: e.target.value })}
+                          className="input-field flex-1 rounded px-1.5 py-0.5 font-mono text-xs text-[#eef0f5] bg-[#07080d]"
+                        />
                       </div>
                     )}
                   </div>
