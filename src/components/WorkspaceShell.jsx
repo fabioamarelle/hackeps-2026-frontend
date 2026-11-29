@@ -427,7 +427,7 @@ function WorkspaceShell({ user, role, token, onLogout }) {
               )}
             </div>
 
-            <div className="mx-auto max-w-5xl px-6 py-8">
+            <div className="mx-auto max-w-5xl px-4 sm:px-6 py-5 sm:py-6 pb-6">
               {!activeClass ? (
                 /* Empty state */
                 <div className="flex min-h-[50vh] flex-col items-center justify-center text-center">

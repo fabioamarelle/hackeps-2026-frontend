@@ -62,9 +62,9 @@ function LoginPage({ onLoginSuccess }) {
       {/* Subtle almost-unnoticeable ambient bottom white gradient */}
       <div className="pointer-events-none absolute inset-x-0 bottom-0 h-96 bg-gradient-to-t from-white/[0.045] via-white/[0.015] to-transparent z-0" />
 
-      <div className="relative z-10 mx-auto flex min-h-screen max-w-6xl flex-col px-6 sm:px-10 lg:px-12 pointer-events-none">
+      <div className="relative z-10 mx-auto flex min-h-screen md:min-h-[100dvh] max-w-6xl flex-col px-6 sm:px-10 lg:px-12 pointer-events-none pb-4 md:pb-6">
         {/* Navigation */}
-        <header className="flex h-20 shrink-0 items-center justify-between border-b border-[rgba(238,240,245,0.08)] pointer-events-auto">
+        <header className="flex h-16 sm:h-20 shrink-0 items-center justify-between border-b border-[rgba(238,240,245,0.08)] pointer-events-auto">
           <Brand large />
           <div className="flex items-center gap-2 text-xs font-mono text-[#7a8296]">
             <span>made with <span className="text-red-400 font-sans">❤️</span> for</span>
@@ -73,7 +73,7 @@ function LoginPage({ onLoginSuccess }) {
         </header>
 
         {/* Hero & Form */}
-        <main className="grid flex-1 items-center gap-12 py-12 lg:grid-cols-12 lg:gap-16">
+        <main className="grid flex-1 items-center gap-8 py-6 sm:py-8 lg:grid-cols-12 lg:gap-16">
           <div className="lg:col-span-6 pointer-events-auto">
             <h1 className="text-4xl font-semibold tracking-tight text-[#eef0f5] sm:text-5xl leading-[1.08]">
               Code visually. Learn to reason.
