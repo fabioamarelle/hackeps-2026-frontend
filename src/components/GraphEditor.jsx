@@ -216,7 +216,16 @@ export function GraphEditor({ task, token, onBack, onSolved }) {
   const [tutorError, setTutorError] = useState('')
   const [agentReasoningState, setAgentReasoningState] = useState(null)
 
-  // Native non-passive touch gestures: 1-finger pan on canvas, 2-finger pinch zoom, wheel zoom
+  // Native non-passive touch & pointer gestures: 1-finger pan on canvas, 2-finger pinch zoom, wheel zoom
+  const panRef = useRef(pan)
+  const zoomRef = useRef(zoom)
+  useEffect(() => {
+    panRef.current = pan
+  }, [pan])
+  useEffect(() => {
+    zoomRef.current = zoom
+  }, [zoom])
+
   useEffect(() => {
     const el = canvasRef.current
     if (!el) return
@@ -232,6 +241,7 @@ export function GraphEditor({ task, token, onBack, onSolved }) {
     function onTouchStartHandler(e) {
       if (e.touches.length === 2) {
         e.preventDefault()
+        e.stopPropagation()
         const t1 = e.touches[0]
         const t2 = e.touches[1]
         const rect = el.getBoundingClientRect()
@@ -240,18 +250,37 @@ export function GraphEditor({ task, token, onBack, onSolved }) {
 
         pinchState = {
           initialDist: getDistance(t1, t2),
-          initialZoom: zoom,
+          initialZoom: zoomRef.current,
           midX: clientMidX - rect.left,
           midY: clientMidY - rect.top,
-          panX: pan.x,
-          panY: pan.y,
+          panX: panRef.current.x,
+          panY: panRef.current.y,
         }
       }
     }
 
     function onTouchMoveHandler(e) {
-      if (e.touches.length === 2 && pinchState) {
+      if (e.touches.length === 2) {
         e.preventDefault()
+        e.stopPropagation()
+        if (!pinchState) {
+          const t1 = e.touches[0]
+          const t2 = e.touches[1]
+          const rect = el.getBoundingClientRect()
+          const clientMidX = (t1.clientX + t2.clientX) / 2
+          const clientMidY = (t1.clientY + t2.clientY) / 2
+
+          pinchState = {
+            initialDist: getDistance(t1, t2),
+            initialZoom: zoomRef.current,
+            midX: clientMidX - rect.left,
+            midY: clientMidY - rect.top,
+            panX: panRef.current.x,
+            panY: panRef.current.y,
+          }
+          return
+        }
+
         const currentDist = getDistance(e.touches[0], e.touches[1])
         if (currentDist > 0 && pinchState.initialDist > 0) {
           const scale = currentDist / pinchState.initialDist
@@ -272,6 +301,37 @@ export function GraphEditor({ task, token, onBack, onSolved }) {
       if (e.touches.length < 2) {
         pinchState = null
       }
+    }
+
+    // iOS Safari GestureEvent API fallback (built-in pinch gesture event)
+    function onGestureStart(e) {
+      e.preventDefault()
+      const rect = el.getBoundingClientRect()
+      pinchState = {
+        initialDist: 100,
+        initialZoom: zoomRef.current,
+        midX: (e.clientX ?? rect.width / 2) - rect.left,
+        midY: (e.clientY ?? rect.height / 2) - rect.top,
+        panX: panRef.current.x,
+        panY: panRef.current.y,
+      }
+    }
+
+    function onGestureChange(e) {
+      e.preventDefault()
+      if (pinchState && e.scale) {
+        const targetZoom = Math.min(Math.max(0.35, pinchState.initialZoom * e.scale), 2.5)
+        const zoomRatio = targetZoom / pinchState.initialZoom
+        const newPanX = pinchState.midX - (pinchState.midX - pinchState.panX) * zoomRatio
+        const newPanY = pinchState.midY - (pinchState.midY - pinchState.panY) * zoomRatio
+
+        setZoom(targetZoom)
+        setPan({ x: Math.round(newPanX), y: Math.round(newPanY) })
+      }
+    }
+
+    function onGestureEnd(e) {
+      pinchState = null
     }
 
     function onWheelHandler(e) {
@@ -304,8 +364,13 @@ export function GraphEditor({ task, token, onBack, onSolved }) {
     el.addEventListener('wheel', onWheelHandler, { passive: false })
     el.addEventListener('touchstart', onTouchStartHandler, { passive: false })
     el.addEventListener('touchmove', onTouchMoveHandler, { passive: false })
-    el.addEventListener('touchend', onTouchEndHandler, { passive: true })
-    el.addEventListener('touchcancel', onTouchEndHandler, { passive: true })
+    el.addEventListener('touchend', onTouchEndHandler, { passive: false })
+    el.addEventListener('touchcancel', onTouchEndHandler, { passive: false })
+
+    // iOS Gesture Events
+    el.addEventListener('gesturestart', onGestureStart, { passive: false })
+    el.addEventListener('gesturechange', onGestureChange, { passive: false })
+    el.addEventListener('gestureend', onGestureEnd, { passive: false })
 
     return () => {
       el.removeEventListener('wheel', onWheelHandler)
@@ -313,8 +378,11 @@ export function GraphEditor({ task, token, onBack, onSolved }) {
       el.removeEventListener('touchmove', onTouchMoveHandler)
       el.removeEventListener('touchend', onTouchEndHandler)
       el.removeEventListener('touchcancel', onTouchEndHandler)
+      el.removeEventListener('gesturestart', onGestureStart)
+      el.removeEventListener('gesturechange', onGestureChange)
+      el.removeEventListener('gestureend', onGestureEnd)
     }
-  }, [zoom, pan.x, pan.y])
+  }, [])
 
   // Keyboard shortcut to delete selected wire or node
   useEffect(() => {
@@ -462,6 +530,11 @@ export function GraphEditor({ task, token, onBack, onSolved }) {
   }
 
   function handleCanvasPointerDown(e) {
+    if (e.touches && e.touches.length > 1) {
+      // 2 or more touches -> pinch zoom handles this, do not enter single-touch pan
+      setIsPanning(false)
+      return
+    }
     if (e.target === canvasRef.current || e.target.tagName === 'svg' || e.button === 1 || e.altKey || e.pointerType === 'touch') {
       setIsPanning(true)
       setSelectedWireId(null)
@@ -472,6 +545,13 @@ export function GraphEditor({ task, token, onBack, onSolved }) {
   }
 
   function handlePointerMove(e) {
+    if (e.touches && e.touches.length > 1) {
+      // Multi-touch active: abort single-finger pan or drag
+      setIsPanning(false)
+      setDraggingNodeId(null)
+      return
+    }
+
     const clientX = e.clientX ?? (e.touches && e.touches[0]?.clientX) ?? 0
     const clientY = e.clientY ?? (e.touches && e.touches[0]?.clientY) ?? 0
 
@@ -692,9 +772,29 @@ export function GraphEditor({ task, token, onBack, onSolved }) {
             <span className="text-[11px] font-mono">Inspect</span>
           </button>
 
-          {/* Quick Zoom Indicator with Reset Button */}
-          <div className="flex items-center gap-1 text-[11px] font-mono text-[#7a8296]">
-            <span>{Math.round(zoom * 100)}%</span>
+          {/* Quick Zoom Indicator with Reset Button & Touch Controls (+ / -) */}
+          <div className="flex items-center gap-1.5 text-[11px] font-mono text-[#7a8296] bg-[#11141c] px-2 py-0.5 rounded border border-[rgba(238,240,245,0.08)]">
+            <button
+              type="button"
+              onClick={() => {
+                setZoom((prev) => Math.max(0.35, prev * 0.85))
+              }}
+              title="Zoom out"
+              className="text-xs px-1 hover:text-white font-bold"
+            >
+              &minus;
+            </button>
+            <span className="min-w-[32px] text-center text-[#eef0f5]">{Math.round(zoom * 100)}%</span>
+            <button
+              type="button"
+              onClick={() => {
+                setZoom((prev) => Math.min(2.5, prev * 1.15))
+              }}
+              title="Zoom in"
+              className="text-xs px-1 hover:text-white font-bold"
+            >
+              +
+            </button>
             {Math.round(zoom * 100) !== 100 && (
               <button
                 type="button"
@@ -702,7 +802,7 @@ export function GraphEditor({ task, token, onBack, onSolved }) {
                   setZoom(1)
                   setPan({ x: 0, y: 0 })
                 }}
-                className="text-[10px] text-[#a3a9b8] underline hover:text-white"
+                className="text-[10px] text-[#a3a9b8] underline hover:text-white ml-0.5"
               >
                 Reset
               </button>
@@ -896,10 +996,11 @@ export function GraphEditor({ task, token, onBack, onSolved }) {
           ref={canvasRef}
           onMouseDown={handleCanvasPointerDown}
           onTouchStart={handleCanvasPointerDown}
-          className="relative flex-1 bg-subtle-grid overflow-hidden cursor-grab active:cursor-grabbing canvas-interactive"
+          className="relative flex-1 bg-subtle-grid overflow-hidden cursor-grab active:cursor-grabbing canvas-interactive touch-none"
           style={{
             backgroundPosition: `${pan.x}px ${pan.y}px`,
             backgroundSize: `${32 * zoom}px ${32 * zoom}px`,
+            touchAction: 'none',
           }}
         >
           {/* Active Wiring Helper Banner */}
