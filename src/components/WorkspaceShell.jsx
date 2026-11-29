@@ -302,8 +302,8 @@ function WorkspaceShell({ user, role, token, onLogout }) {
 
         {/* Workspace Columns */}
         <div className="flex flex-1 overflow-hidden">
-          {/* Left Sidebar: Class Navigation */}
-          <aside className="w-64 shrink-0 border-r border-[rgba(238,240,245,0.08)] bg-[#07080d]/60 backdrop-blur-sm flex flex-col justify-between hidden md:flex">
+          {/* Left Sidebar: Class Navigation (Visible on lg, hidden on small screens with clean tablet header select) */}
+          <aside className="w-60 lg:w-64 shrink-0 border-r border-[rgba(238,240,245,0.08)] bg-[#07080d]/60 backdrop-blur-sm flex flex-col justify-between hidden lg:flex">
             <div className="flex flex-col flex-1 overflow-hidden p-3.5">
               <div className="flex items-center justify-between pb-3 px-1">
                 <span className="text-xs font-medium text-[#7a8296]">
@@ -387,12 +387,12 @@ function WorkspaceShell({ user, role, token, onLogout }) {
 
           {/* Main Content Area */}
           <main className="flex-1 overflow-y-auto">
-            {/* Mobile Header Bar */}
-            <div className="flex md:hidden items-center justify-between border-b border-[rgba(238,240,245,0.08)] bg-[#07080d] p-3 px-6">
+            {/* Tablet & Mobile Header Bar */}
+            <div className="flex lg:hidden items-center justify-between border-b border-[rgba(238,240,245,0.08)] bg-[#07080d] p-3 px-4 sm:px-6">
               <select
                 value={selectedClassId || ''}
                 onChange={(e) => setSelectedClassId(e.target.value)}
-                className="input-field rounded-lg px-3 py-1.5 text-xs flex-1 mr-3"
+                className="input-field rounded-lg px-3 py-2 text-xs flex-1 mr-3 font-medium"
               >
                 {classes.length === 0 ? (
                   <option value="">No classes available</option>

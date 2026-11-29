@@ -111,4 +111,12 @@ button {
 * {
   scrollbar-width: thin;
   scrollbar-color: rgba(238, 240, 245, 0.12) transparent;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Prevent unwanted browser bounce and gestures on interactive canvas */
+.canvas-interactive {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
 }

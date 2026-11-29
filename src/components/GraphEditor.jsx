@@ -195,6 +195,10 @@ export function GraphEditor({ task, token, onBack, onSolved }) {
   const [activeTab, setActiveTab] = useState('tests') // 'library' | 'tests'
   const [selectedTestCaseIdx, setSelectedTestCaseIdx] = useState(0)
 
+  // Tablet Responsive Collapsible Panels
+  const [leftSidebarOpen, setLeftSidebarOpen] = useState(true)
+  const [rightSidebarOpen, setRightSidebarOpen] = useState(false)
+
   // Execution Report & Stepper
   const [executionReport, setExecutionReport] = useState(null)
   const [activeStepIdx, setActiveStepIdx] = useState(null)
@@ -210,10 +214,61 @@ export function GraphEditor({ task, token, onBack, onSolved }) {
   const [tutorError, setTutorError] = useState('')
   const [agentReasoningState, setAgentReasoningState] = useState(null)
 
-  // Native non-passive wheel listener for smooth Ctrl+Zoom & two-finger pan
+  // Native non-passive touch gestures: 1-finger pan on canvas, 2-finger pinch zoom, wheel zoom
   useEffect(() => {
     const el = canvasRef.current
     if (!el) return
+
+    let initialPinchDistance = null
+    let initialZoom = 1
+    let initialMidpoint = { x: 0, y: 0 }
+
+    function getDistance(t1, t2) {
+      const dx = t1.clientX - t2.clientX
+      const dy = t1.clientY - t2.clientY
+      return Math.sqrt(dx * dx + dy * dy)
+    }
+
+    function getMidpoint(t1, t2) {
+      return {
+        x: (t1.clientX + t2.clientX) / 2,
+        y: (t1.clientY + t2.clientY) / 2,
+      }
+    }
+
+    function onTouchStartHandler(e) {
+      if (e.touches.length === 2) {
+        e.preventDefault()
+        initialPinchDistance = getDistance(e.touches[0], e.touches[1])
+        initialZoom = zoom
+        const rect = el.getBoundingClientRect()
+        const mid = getMidpoint(e.touches[0], e.touches[1])
+        initialMidpoint = { x: mid.x - rect.left, y: mid.y - rect.top }
+      }
+    }
+
+    function onTouchMoveHandler(e) {
+      if (e.touches.length === 2 && initialPinchDistance !== null) {
+        e.preventDefault()
+        const currentDistance = getDistance(e.touches[0], e.touches[1])
+        const scale = currentDistance / initialPinchDistance
+        const nextZoom = Math.min(Math.max(0.35, initialZoom * scale), 2.5)
+
+        setZoom((prevZoom) => {
+          setPan((prevPan) => ({
+            x: initialMidpoint.x - (initialMidpoint.x - prevPan.x) * (nextZoom / prevZoom),
+            y: initialMidpoint.y - (initialMidpoint.y - prevPan.y) * (nextZoom / prevZoom),
+          }))
+          return nextZoom
+        })
+      }
+    }
+
+    function onTouchEndHandler(e) {
+      if (e.touches.length < 2) {
+        initialPinchDistance = null
+      }
+    }
 
     function onWheelHandler(e) {
       e.preventDefault()
@@ -243,8 +298,17 @@ export function GraphEditor({ task, token, onBack, onSolved }) {
     }
 
     el.addEventListener('wheel', onWheelHandler, { passive: false })
-    return () => el.removeEventListener('wheel', onWheelHandler)
-  }, [])
+    el.addEventListener('touchstart', onTouchStartHandler, { passive: false })
+    el.addEventListener('touchmove', onTouchMoveHandler, { passive: false })
+    el.addEventListener('touchend', onTouchEndHandler, { passive: true })
+
+    return () => {
+      el.removeEventListener('wheel', onWheelHandler)
+      el.removeEventListener('touchstart', onTouchStartHandler)
+      el.removeEventListener('touchmove', onTouchMoveHandler)
+      el.removeEventListener('touchend', onTouchEndHandler)
+    }
+  }, [zoom])
 
   // Keyboard shortcut to delete selected wire or node
   useEffect(() => {
@@ -374,32 +438,40 @@ export function GraphEditor({ task, token, onBack, onSolved }) {
     }
   }
 
-  function handleNodeMouseDown(e, node) {
+  function handleNodePointerDown(e, node) {
     e.stopPropagation()
     setSelectedNodeId(node.id)
     setSelectedWireId(null)
+    setRightSidebarOpen(true) // Open block settings drawer automatically on tablet selection
     setDraggingNodeId(node.id)
     const rect = canvasRef.current?.getBoundingClientRect()
-    const mouseX = rect ? e.clientX - rect.left : e.clientX
-    const mouseY = rect ? e.clientY - rect.top : e.clientY
+    const clientX = e.clientX ?? (e.touches && e.touches[0]?.clientX) ?? 0
+    const clientY = e.clientY ?? (e.touches && e.touches[0]?.clientY) ?? 0
+    const mouseX = rect ? clientX - rect.left : clientX
+    const mouseY = rect ? clientY - rect.top : clientY
     setDragOffset({
       x: (mouseX - pan.x) / zoom - node.x,
       y: (mouseY - pan.y) / zoom - node.y,
     })
   }
 
-  function handleCanvasMouseDown(e) {
-    if (e.target === canvasRef.current || e.target.tagName === 'svg' || e.button === 1 || e.altKey) {
+  function handleCanvasPointerDown(e) {
+    if (e.target === canvasRef.current || e.target.tagName === 'svg' || e.button === 1 || e.altKey || e.pointerType === 'touch') {
       setIsPanning(true)
       setSelectedWireId(null)
-      setPanStart({ x: e.clientX - pan.x, y: e.clientY - pan.y })
+      const clientX = e.clientX ?? (e.touches && e.touches[0]?.clientX) ?? 0
+      const clientY = e.clientY ?? (e.touches && e.touches[0]?.clientY) ?? 0
+      setPanStart({ x: clientX - pan.x, y: clientY - pan.y })
     }
   }
 
-  function handleMouseMove(e) {
+  function handlePointerMove(e) {
+    const clientX = e.clientX ?? (e.touches && e.touches[0]?.clientX) ?? 0
+    const clientY = e.clientY ?? (e.touches && e.touches[0]?.clientY) ?? 0
+
     if (resizingNode) {
-      const deltaX = (e.clientX - resizingNode.startX) / zoom
-      const deltaY = (e.clientY - resizingNode.startY) / zoom
+      const deltaX = (clientX - resizingNode.startX) / zoom
+      const deltaY = (clientY - resizingNode.startY) / zoom
       const nextW = Math.max(180, Math.min(600, Math.round(resizingNode.startW + deltaX)))
       const nextH = Math.max(80, Math.min(500, Math.round(resizingNode.startH + deltaY)))
       setNodes((prev) =>
@@ -408,8 +480,8 @@ export function GraphEditor({ task, token, onBack, onSolved }) {
     } else if (draggingWireHandle) {
       const rect = canvasRef.current?.getBoundingClientRect()
       if (rect) {
-        const mouseX = e.clientX - rect.left
-        const mouseY = e.clientY - rect.top
+        const mouseX = clientX - rect.left
+        const mouseY = clientY - rect.top
         const canvasX = Math.round((mouseX - pan.x) / zoom)
         const canvasY = Math.round((mouseY - pan.y) / zoom)
         setConnections((prev) =>
@@ -423,8 +495,8 @@ export function GraphEditor({ task, token, onBack, onSolved }) {
     } else if (draggingNodeId) {
       const rect = canvasRef.current?.getBoundingClientRect()
       if (rect) {
-        const mouseX = e.clientX - rect.left
-        const mouseY = e.clientY - rect.top
+        const mouseX = clientX - rect.left
+        const mouseY = clientY - rect.top
         setNodes((prev) =>
           prev.map((n) =>
             n.id === draggingNodeId
@@ -439,13 +511,13 @@ export function GraphEditor({ task, token, onBack, onSolved }) {
       }
     } else if (isPanning) {
       setPan({
-        x: e.clientX - panStart.x,
-        y: e.clientY - panStart.y,
+        x: clientX - panStart.x,
+        y: clientY - panStart.y,
       })
     }
   }
 
-  function handleMouseUp() {
+  function handlePointerUp() {
     setDraggingNodeId(null)
     setResizingNode(null)
     setDraggingWireHandle(null)
@@ -559,25 +631,44 @@ export function GraphEditor({ task, token, onBack, onSolved }) {
 
   return (
     <div
-      className="relative flex h-screen flex-col bg-[#0b0d14] text-[#eef0f5] select-none overflow-hidden"
-      onMouseMove={handleMouseMove}
-      onMouseUp={handleMouseUp}
+      className="relative flex h-screen flex-col bg-[#0b0d14] text-[#eef0f5] select-none overflow-hidden touch-none"
+      onMouseMove={handlePointerMove}
+      onMouseUp={handlePointerUp}
+      onPointerMove={handlePointerMove}
+      onPointerUp={handlePointerUp}
+      onPointerCancel={handlePointerUp}
     >
       {/* Top Navbar */}
-      <header className="flex h-12 shrink-0 items-center justify-between border-b border-[rgba(238,240,245,0.08)] bg-[#07080d] px-5 z-20">
-        <div className="flex items-center gap-3">
+      <header className="flex h-12 shrink-0 items-center justify-between border-b border-[rgba(238,240,245,0.08)] bg-[#07080d] px-3 sm:px-5 z-20">
+        <div className="flex items-center gap-2 sm:gap-3">
           <button
             type="button"
             onClick={onBack}
             className="flex items-center gap-1.5 rounded-lg border border-rose-500/20 bg-rose-500/10 px-2.5 py-1 text-xs font-medium text-rose-300 hover:bg-rose-500/20 hover:text-rose-200 hover:border-rose-500/30 transition-colors"
           >
             <span>&larr;</span>
-            <span>Exit task</span>
+            <span className="hidden sm:inline">Exit task</span>
           </button>
           <div className="h-4 w-[1px] bg-[rgba(238,240,245,0.08)]" />
-          <h1 className="text-xs font-medium text-[#eef0f5]">{task?.title || 'Visual graph'}</h1>
+          
+          {/* Toggle buttons for tablet/mobile sidebar drawers */}
+          <button
+            type="button"
+            onClick={() => setLeftSidebarOpen((prev) => !prev)}
+            title="Toggle Problem & Blocks Drawer"
+            className={`flex items-center gap-1 rounded px-2 py-1 text-xs border transition-colors ${
+              leftSidebarOpen
+                ? 'border-[#38bdf8]/40 bg-[#38bdf8]/10 text-[#38bdf8]'
+                : 'border-[rgba(238,240,245,0.08)] bg-[#11141c] text-[#a3a9b8]'
+            }`}
+          >
+            <Icon name="folder" className="h-3 w-3" />
+            <span className="text-[11px] font-mono">Blocks</span>
+          </button>
+
+          <h1 className="text-xs font-medium text-[#eef0f5] truncate max-w-[140px] sm:max-w-xs">{task?.title || 'Visual graph'}</h1>
           {task?.concept_tag && (
-            <span className="text-[11px] text-[#7a8296]">
+            <span className="hidden md:inline text-[11px] text-[#7a8296]">
               {task.concept_tag}
             </span>
           )}
@@ -588,9 +679,24 @@ export function GraphEditor({ task, token, onBack, onSolved }) {
           )}
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2 sm:gap-3">
+          {/* Tablet toggle for right properties panel */}
+          <button
+            type="button"
+            onClick={() => setRightSidebarOpen((prev) => !prev)}
+            title="Toggle Memory & Inspector"
+            className={`flex items-center gap-1 rounded px-2 py-1 text-xs border transition-colors ${
+              rightSidebarOpen
+                ? 'border-[#38bdf8]/40 bg-[#38bdf8]/10 text-[#38bdf8]'
+                : 'border-[rgba(238,240,245,0.08)] bg-[#11141c] text-[#a3a9b8]'
+            }`}
+          >
+            <Icon name="chart" className="h-3 w-3" />
+            <span className="text-[11px] font-mono">Inspect</span>
+          </button>
+
           {/* Quick Zoom Indicator with Reset Button */}
-          <div className="flex items-center gap-1.5 text-[11px] font-mono text-[#7a8296]">
+          <div className="flex items-center gap-1 text-[11px] font-mono text-[#7a8296]">
             <span>{Math.round(zoom * 100)}%</span>
             {Math.round(zoom * 100) !== 100 && (
               <button
@@ -609,10 +715,10 @@ export function GraphEditor({ task, token, onBack, onSolved }) {
           <button
             type="button"
             onClick={handleRun}
-            className="btn-primary flex items-center gap-1.5 rounded-lg px-3.5 py-1 text-xs"
+            className="btn-primary flex items-center gap-1.5 rounded-lg px-3 py-1 text-xs shadow-sm"
           >
             <Icon name="play" className="h-3 w-3 fill-current" />
-            <span>Run tests</span>
+            <span>Run</span>
           </button>
 
           <button
@@ -621,145 +727,158 @@ export function GraphEditor({ task, token, onBack, onSolved }) {
               setTutorOpen(!tutorOpen)
               if (!tutorOpen && !pendingQuestion) handleAskTutor()
             }}
-            className="rounded border border-[rgba(238,240,245,0.08)] bg-[#11141c] px-3 py-1 text-xs text-[#eef0f5] hover:bg-[#1a1e28] flex items-center gap-1.5"
+            className="rounded border border-[rgba(238,240,245,0.08)] bg-[#11141c] px-2.5 py-1 text-xs text-[#eef0f5] hover:bg-[#1a1e28] flex items-center gap-1.5"
           >
             <BrandMark className="h-3 w-3" />
-            <span>AI tutor</span>
+            <span className="hidden sm:inline">AI tutor</span>
           </button>
         </div>
       </header>
 
       {/* Main 3-Column IDE Layout */}
       <div className="relative flex flex-1 overflow-hidden">
-        {/* Left Column: Problem & Node Palette */}
-        <aside className="w-56 shrink-0 border-r border-[rgba(238,240,245,0.08)] bg-[#07080d] p-3.5 flex flex-col z-10 overflow-y-auto">
-          <div className="border-b border-[rgba(238,240,245,0.08)] pb-3.5">
-            <span className="text-xs font-medium text-[#7a8296]">Problem</span>
-            <p className="mt-1 text-xs leading-relaxed text-[#eef0f5]">
-              {task?.description || 'Build an algorithm that loops over items and returns the total.'}
-            </p>
-            {task?.theory && (
-              <div className="mt-2.5 rounded border border-[rgba(238,240,245,0.08)] bg-[#11141c] p-2 text-[11px] leading-relaxed text-[#7a8296]">
-                <span className="text-[#a3a9b8]">Concept: </span>
-                {task.theory}
+        {/* Left Column: Problem & Node Palette (Collapsible on tablet/mobile) */}
+        {leftSidebarOpen && (
+          <aside className="w-64 sm:w-60 md:w-56 shrink-0 border-r border-[rgba(238,240,245,0.08)] bg-[#07080d] p-3 flex flex-col z-10 overflow-y-auto">
+            <div className="border-b border-[rgba(238,240,245,0.08)] pb-2.5">
+              <div className="flex items-center justify-between pb-1">
+                <span className="text-xs font-medium text-[#7a8296]">Problem</span>
+                <button
+                  type="button"
+                  onClick={() => setLeftSidebarOpen(false)}
+                  className="text-[#7a8296] hover:text-[#fda4af] text-xs p-1 rounded"
+                  title="Collapse sidebar"
+                >
+                  &times;
+                </button>
+              </div>
+              <p className="mt-1 text-xs leading-relaxed text-[#eef0f5]">
+                {task?.description || 'Build an algorithm that loops over items and returns the total.'}
+              </p>
+              {task?.theory && (
+                <div className="mt-2 rounded border border-[rgba(238,240,245,0.08)] bg-[#11141c] p-2 text-[11px] leading-relaxed text-[#7a8296]">
+                  <span className="text-[#a3a9b8]">Concept: </span>
+                  {task.theory}
+                </div>
+              )}
+            </div>
+
+            {/* Tabs: Tests vs Library */}
+            <div className="mt-3 flex border-b border-[rgba(238,240,245,0.08)]">
+              <button
+                type="button"
+                onClick={() => setActiveTab('tests')}
+                className={`flex-1 pb-2 text-center text-xs font-medium transition-colors ${
+                  activeTab === 'tests'
+                    ? 'border-b-2 border-[#eef0f5] text-[#eef0f5]'
+                    : 'text-[#7a8296] hover:text-[#eef0f5]'
+                }`}
+              >
+                Test cases ({effectiveTestCases.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab('library')}
+                className={`flex-1 pb-2 text-center text-xs font-medium transition-colors ${
+                  activeTab === 'library'
+                    ? 'border-b-2 border-[#eef0f5] text-[#eef0f5]'
+                    : 'text-[#7a8296] hover:text-[#eef0f5]'
+                }`}
+              >
+                Blocks
+              </button>
+            </div>
+
+            {activeTab === 'tests' ? (
+              <div className="mt-3 flex-1 space-y-2 overflow-y-auto">
+                <span className="text-[11px] font-medium text-[#7a8296]">Validation Suite</span>
+                {effectiveTestCases.map((tc, idx) => {
+                  const res = executionReport?.results?.[idx]
+                  const inputItems = tc.input?.items ?? tc.input
+                  const expected = tc.expected_output ?? tc.expected
+
+                  return (
+                    <div
+                      key={idx}
+                      className={`rounded-lg border p-2 text-xs transition-colors ${
+                        res
+                          ? res.passed
+                            ? 'border-emerald-500/30 bg-emerald-950/20'
+                            : 'border-rose-500/30 bg-rose-950/20'
+                          : 'border-[rgba(238,240,245,0.08)] bg-[#11141c]'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between font-mono text-[11px]">
+                        <span className="font-semibold text-[#eef0f5]">Test #{idx + 1}</span>
+                        {res && (
+                          <span
+                            className={`rounded px-1.5 py-0.2 font-mono text-[10px] ${
+                              res.passed ? 'bg-emerald-500/20 text-emerald-400' : 'bg-rose-500/20 text-rose-400'
+                            }`}
+                          >
+                            {res.passed ? 'PASSED' : 'FAILED'}
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="mt-1.5 space-y-1 font-mono text-[11px]">
+                        <div className="flex items-start justify-between">
+                          <span className="text-[#7a8296]">Input:</span>
+                          <span className="text-[#a3a9b8] truncate max-w-[120px]">
+                            {JSON.stringify(inputItems)}
+                          </span>
+                        </div>
+                        <div className="flex items-start justify-between">
+                          <span className="text-[#7a8296]">Expected:</span>
+                          <span className="text-[#eef0f5]">{JSON.stringify(expected)}</span>
+                        </div>
+                        {res && !res.passed && (
+                          <div className="flex items-start justify-between text-rose-300">
+                            <span>Output:</span>
+                            <span>{res.actual !== null ? JSON.stringify(res.actual) : 'Error'}</span>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+            ) : (
+              <div className="mt-3.5 flex-1">
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-xs font-medium text-[#7a8296]">Block Library</span>
+                  <span className="text-[10px] text-[#7a8296]">Click to add</span>
+                </div>
+                <div className="space-y-1">
+                  {Object.entries(NODE_CONFIGS).map(([type, cfg]) => (
+                    <button
+                      key={type}
+                      type="button"
+                      onClick={() => handleAddNode(type)}
+                      className="w-full rounded-lg px-2.5 py-1.5 text-left transition-colors flex items-center justify-between hover:bg-[#11141c] border border-transparent hover:border-[rgba(238,240,245,0.08)]"
+                    >
+                      <div className="flex items-center gap-2">
+                        <span
+                          className="h-1.5 w-1.5 rounded-full"
+                          style={{ backgroundColor: cfg.dotColor }}
+                        />
+                        <span className="text-xs text-[#eef0f5]">{cfg.title}</span>
+                      </div>
+                      <span className="text-xs text-[#7a8296]">+</span>
+                    </button>
+                  ))}
+                </div>
               </div>
             )}
-          </div>
-
-          {/* Tabs: Tests vs Library */}
-          <div className="mt-3 flex border-b border-[rgba(238,240,245,0.08)]">
-            <button
-              type="button"
-              onClick={() => setActiveTab('tests')}
-              className={`flex-1 pb-2 text-center text-xs font-medium transition-colors ${
-                activeTab === 'tests'
-                  ? 'border-b-2 border-[#eef0f5] text-[#eef0f5]'
-                  : 'text-[#7a8296] hover:text-[#eef0f5]'
-              }`}
-            >
-              Test cases ({effectiveTestCases.length})
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab('library')}
-              className={`flex-1 pb-2 text-center text-xs font-medium transition-colors ${
-                activeTab === 'library'
-                  ? 'border-b-2 border-[#eef0f5] text-[#eef0f5]'
-                  : 'text-[#7a8296] hover:text-[#eef0f5]'
-              }`}
-            >
-              Blocks
-            </button>
-          </div>
-
-          {activeTab === 'tests' ? (
-            <div className="mt-3 flex-1 space-y-2 overflow-y-auto">
-              <span className="text-[11px] font-medium text-[#7a8296]">Validation Suite</span>
-              {effectiveTestCases.map((tc, idx) => {
-                const res = executionReport?.results?.[idx]
-                const inputItems = tc.input?.items ?? tc.input
-                const expected = tc.expected_output ?? tc.expected
-
-                return (
-                  <div
-                    key={idx}
-                    className={`rounded-lg border p-2 text-xs transition-colors ${
-                      res
-                        ? res.passed
-                          ? 'border-emerald-500/30 bg-emerald-950/20'
-                          : 'border-rose-500/30 bg-rose-950/20'
-                        : 'border-[rgba(238,240,245,0.08)] bg-[#11141c]'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between font-mono text-[11px]">
-                      <span className="font-semibold text-[#eef0f5]">Test #{idx + 1}</span>
-                      {res && (
-                        <span
-                          className={`rounded px-1.5 py-0.2 font-mono text-[10px] ${
-                            res.passed ? 'bg-emerald-500/20 text-emerald-400' : 'bg-rose-500/20 text-rose-400'
-                          }`}
-                        >
-                          {res.passed ? 'PASSED' : 'FAILED'}
-                        </span>
-                      )}
-                    </div>
-
-                    <div className="mt-1.5 space-y-1 font-mono text-[11px]">
-                      <div className="flex items-start justify-between">
-                        <span className="text-[#7a8296]">Input:</span>
-                        <span className="text-[#a3a9b8] truncate max-w-[120px]">
-                          {JSON.stringify(inputItems)}
-                        </span>
-                      </div>
-                      <div className="flex items-start justify-between">
-                        <span className="text-[#7a8296]">Expected:</span>
-                        <span className="text-[#eef0f5]">{JSON.stringify(expected)}</span>
-                      </div>
-                      {res && !res.passed && (
-                        <div className="flex items-start justify-between text-rose-300">
-                          <span>Output:</span>
-                          <span>{res.actual !== null ? JSON.stringify(res.actual) : 'Error'}</span>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                )
-              })}
-            </div>
-          ) : (
-            <div className="mt-3.5 flex-1">
-              <div className="flex items-center justify-between mb-2">
-                <span className="text-xs font-medium text-[#7a8296]">Block Library</span>
-                <span className="text-[10px] text-[#7a8296]">Click to add</span>
-              </div>
-              <div className="space-y-1">
-                {Object.entries(NODE_CONFIGS).map(([type, cfg]) => (
-                  <button
-                    key={type}
-                    type="button"
-                    onClick={() => handleAddNode(type)}
-                    className="w-full rounded-lg px-2.5 py-1.5 text-left transition-colors flex items-center justify-between hover:bg-[#11141c] border border-transparent hover:border-[rgba(238,240,245,0.08)]"
-                  >
-                    <div className="flex items-center gap-2">
-                      <span
-                        className="h-1.5 w-1.5 rounded-full"
-                        style={{ backgroundColor: cfg.dotColor }}
-                      />
-                      <span className="text-xs text-[#eef0f5]">{cfg.title}</span>
-                    </div>
-                    <span className="text-xs text-[#7a8296]">+</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-        </aside>
+          </aside>
+        )}
 
         {/* Center: Infinite Canvas */}
         <div
           ref={canvasRef}
-          onMouseDown={handleCanvasMouseDown}
-          className="relative flex-1 bg-subtle-grid overflow-hidden cursor-grab active:cursor-grabbing"
+          onMouseDown={handleCanvasPointerDown}
+          onTouchStart={handleCanvasPointerDown}
+          className="relative flex-1 bg-subtle-grid overflow-hidden cursor-grab active:cursor-grabbing canvas-interactive"
           style={{
             backgroundPosition: `${pan.x}px ${pan.y}px`,
             backgroundSize: `${32 * zoom}px ${32 * zoom}px`,
@@ -812,7 +931,8 @@ export function GraphEditor({ task, token, onBack, onSolved }) {
               return (
                 <div
                   key={node.id}
-                  onMouseDown={(e) => handleNodeMouseDown(e, node)}
+                  onMouseDown={(e) => handleNodePointerDown(e, node)}
+                  onTouchStart={(e) => handleNodePointerDown(e, node)}
                   onClick={(e) => {
                     e.stopPropagation()
                     handleTargetNodeClick(node.id)
@@ -822,7 +942,7 @@ export function GraphEditor({ task, token, onBack, onSolved }) {
                     width: node.width ? `${node.width}px` : undefined,
                     minHeight: node.height ? `${node.height}px` : undefined,
                   }}
-                  className={`pointer-events-auto absolute ${node.width ? '' : 'w-60'} rounded-lg border transition-shadow z-10 box-border overflow-hidden group ${
+                  className={`pointer-events-auto absolute ${node.width ? '' : 'w-60'} rounded-lg border transition-shadow z-10 box-border overflow-hidden group touch-none ${
                     isActive
                       ? 'border-[#38bdf8] ring-2 ring-[#38bdf8]/30 bg-[#141b2b]'
                       : isSelected
@@ -1083,7 +1203,7 @@ export function GraphEditor({ task, token, onBack, onSolved }) {
                     </div>
                   )}
 
-                  {/* Resize grabber handle at bottom-right corner */}
+                  {/* Resize grabber handle at bottom-right corner - Touch & mouse enabled */}
                   <div
                     onMouseDown={(e) => {
                       e.stopPropagation()
@@ -1095,10 +1215,23 @@ export function GraphEditor({ task, token, onBack, onSolved }) {
                         startY: e.clientY,
                       })
                     }}
+                    onTouchStart={(e) => {
+                      e.stopPropagation()
+                      const touch = e.touches[0]
+                      if (touch) {
+                        setResizingNode({
+                          id: node.id,
+                          startW: node.width || 240,
+                          startH: node.height || 120,
+                          startX: touch.clientX,
+                          startY: touch.clientY,
+                        })
+                      }
+                    }}
                     title="Drag to resize block"
-                    className="absolute bottom-0 right-0 w-3.5 h-3.5 cursor-nwse-resize opacity-0 group-hover:opacity-80 hover:opacity-100 flex items-center justify-center pointer-events-auto"
+                    className="absolute bottom-0 right-0 w-6 h-6 sm:w-4 sm:h-4 cursor-nwse-resize opacity-60 sm:opacity-0 group-hover:opacity-80 hover:opacity-100 flex items-end justify-end p-1 pointer-events-auto touch-none"
                   >
-                    <svg viewBox="0 0 6 6" className="w-2 h-2 text-[#7a8296]">
+                    <svg viewBox="0 0 6 6" className="w-2.5 h-2.5 sm:w-2 sm:h-2 text-[#7a8296]">
                       <path d="M 6 0 L 6 6 L 0 6 Z" fill="currentColor" />
                     </svg>
                   </div>
@@ -1233,16 +1366,21 @@ export function GraphEditor({ task, token, onBack, onSolved }) {
                         {c.fromPort}
                       </text>
 
-                      {/* Moulding Handle: drag handle to adjust wire curve */}
+                      {/* Moulding Handle: drag handle to adjust wire curve (touch-enabled) */}
                       <circle
                         cx={midX}
                         cy={midY}
-                        r={isSelected ? 6 : 4.5}
-                        className="cursor-grab active:cursor-grabbing hover:opacity-90"
+                        r={isSelected ? 7 : 5.5}
+                        className="cursor-grab active:cursor-grabbing hover:opacity-90 touch-none"
                         fill={isSelected ? '#fb7185' : '#38bdf8'}
                         stroke="#07080d"
                         strokeWidth="1.5"
                         onMouseDown={(e) => {
+                          e.stopPropagation()
+                          setSelectedWireId(c.id)
+                          setDraggingWireHandle({ connId: c.id })
+                        }}
+                        onTouchStart={(e) => {
                           e.stopPropagation()
                           setSelectedWireId(c.id)
                           setDraggingWireHandle({ connId: c.id })
@@ -1329,14 +1467,24 @@ export function GraphEditor({ task, token, onBack, onSolved }) {
           )}
         </div>
 
-        {/* Right Column: State Inspector & Block Properties */}
-        <aside className="w-56 shrink-0 border-l border-[rgba(238,240,245,0.08)] bg-[#07080d] p-3.5 flex flex-col z-10 overflow-y-auto">
-          <div className="border-b border-[rgba(238,240,245,0.08)] pb-3.5">
-            <div className="flex items-center justify-between text-xs">
-              <span className="font-medium text-[#7a8296]">Runtime Memory</span>
-              {activeStep && (
-                <span className="font-mono text-[10px] text-[#38bdf8]">Step {activeStep.step}</span>
-              )}
+        {/* Right Column: State Inspector & Block Properties (Collapsible for tablet presentation) */}
+        {rightSidebarOpen && (
+          <aside className="w-64 sm:w-60 md:w-56 shrink-0 border-l border-[rgba(238,240,245,0.08)] bg-[#07080d] p-3 flex flex-col z-10 overflow-y-auto">
+            <div className="flex items-center justify-between border-b border-[rgba(238,240,245,0.08)] pb-2.5">
+              <span className="font-medium text-xs text-[#7a8296]">Runtime Memory</span>
+              <div className="flex items-center gap-2">
+                {activeStep && (
+                  <span className="font-mono text-[10px] text-[#38bdf8]">Step {activeStep.step}</span>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setRightSidebarOpen(false)}
+                  className="text-[#7a8296] hover:text-[#fda4af] text-xs p-1 rounded"
+                  title="Collapse inspector"
+                >
+                  &times;
+                </button>
+              </div>
             </div>
 
             <div className="surface-card mt-2 rounded-lg p-2.5 font-mono text-xs space-y-1">
@@ -1353,126 +1501,126 @@ export function GraphEditor({ task, token, onBack, onSolved }) {
                 <p className="text-[#7a8296] text-[11px]">Run tests to inspect live variable values.</p>
               )}
             </div>
-          </div>
 
-          {/* Selected Block Settings */}
-          {selectedNode ? (
-            <div className="mt-3.5 space-y-2.5 text-xs">
-              <span className="font-medium text-[#7a8296]">Block Settings</span>
+            {/* Selected Block Settings */}
+            {selectedNode ? (
+              <div className="mt-3.5 space-y-2.5 text-xs">
+                <span className="font-medium text-[#7a8296]">Block Settings</span>
 
-              {selectedNode.type === 'variable' && (
-                <>
+                {selectedNode.type === 'variable' && (
+                  <>
+                    <div>
+                      <label className="block text-[11px] text-[#7a8296] mb-1">Variable name</label>
+                      <input
+                        type="text"
+                        value={selectedNode.varName || ''}
+                        onChange={(e) => updateSelectedNode({ varName: e.target.value })}
+                        className="input-field w-full rounded px-2.5 py-1 text-xs font-mono"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] text-[#7a8296] mb-1">Initial value</label>
+                      <input
+                        type="text"
+                        value={selectedNode.initialValue || ''}
+                        onChange={(e) => updateSelectedNode({ initialValue: e.target.value })}
+                        className="input-field w-full rounded px-2.5 py-1 text-xs font-mono"
+                      />
+                    </div>
+                  </>
+                )}
+
+                {selectedNode.type === 'loop' && (
+                  <>
+                    <div>
+                      <label className="block text-[11px] text-[#7a8296] mb-1">Item variable</label>
+                      <input
+                        type="text"
+                        value={selectedNode.iteratorVar || ''}
+                        onChange={(e) => updateSelectedNode({ iteratorVar: e.target.value })}
+                        className="input-field w-full rounded px-2.5 py-1 text-xs font-mono"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] text-[#7a8296] mb-1">Collection or count</label>
+                      <input
+                        type="text"
+                        value={selectedNode.collection || ''}
+                        onChange={(e) => updateSelectedNode({ collection: e.target.value })}
+                        placeholder="items, or 54"
+                        className="input-field w-full rounded px-2.5 py-1 text-xs font-mono"
+                      />
+                    </div>
+                  </>
+                )}
+
+                {selectedNode.type === 'condition' && (
                   <div>
-                    <label className="block text-[11px] text-[#7a8296] mb-1">Variable name</label>
+                    <label className="block text-[11px] text-[#7a8296] mb-1">Condition rule</label>
                     <input
                       type="text"
-                      value={selectedNode.varName || ''}
-                      onChange={(e) => updateSelectedNode({ varName: e.target.value })}
+                      value={selectedNode.condition || ''}
+                      onChange={(e) => updateSelectedNode({ condition: e.target.value })}
+                      placeholder="item > 0"
                       className="input-field w-full rounded px-2.5 py-1 text-xs font-mono"
                     />
                   </div>
-                  <div>
-                    <label className="block text-[11px] text-[#7a8296] mb-1">Initial value</label>
-                    <input
-                      type="text"
-                      value={selectedNode.initialValue || ''}
-                      onChange={(e) => updateSelectedNode({ initialValue: e.target.value })}
-                      className="input-field w-full rounded px-2.5 py-1 text-xs font-mono"
-                    />
-                  </div>
-                </>
-              )}
+                )}
 
-              {selectedNode.type === 'loop' && (
-                <>
-                  <div>
-                    <label className="block text-[11px] text-[#7a8296] mb-1">Item variable</label>
-                    <input
-                      type="text"
-                      value={selectedNode.iteratorVar || ''}
-                      onChange={(e) => updateSelectedNode({ iteratorVar: e.target.value })}
-                      className="input-field w-full rounded px-2.5 py-1 text-xs font-mono"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[11px] text-[#7a8296] mb-1">Collection or count</label>
-                    <input
-                      type="text"
-                      value={selectedNode.collection || ''}
-                      onChange={(e) => updateSelectedNode({ collection: e.target.value })}
-                      placeholder="items, or 54"
-                      className="input-field w-full rounded px-2.5 py-1 text-xs font-mono"
-                    />
-                  </div>
-                </>
-              )}
+                {selectedNode.type === 'operation' && (
+                  <>
+                    <div>
+                      <label className="block text-[11px] text-[#7a8296] mb-1">Target variable</label>
+                      <input
+                        type="text"
+                        value={selectedNode.targetVar || ''}
+                        onChange={(e) => updateSelectedNode({ targetVar: e.target.value })}
+                        className="input-field w-full rounded px-2.5 py-1 text-xs font-mono"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] text-[#7a8296] mb-1">Action</label>
+                      <select
+                        value={selectedNode.op || '+='}
+                        onChange={(e) => updateSelectedNode({ op: e.target.value })}
+                        className="input-field w-full rounded px-2 py-1 text-xs font-mono"
+                      >
+                        <option value="+=">Add (+)</option>
+                        <option value="-=">Subtract (-)</option>
+                        <option value="*=">Multiply (*)</option>
+                        <option value="=">Assign (=)</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-[11px] text-[#7a8296] mb-1">Value expression</label>
+                      <input
+                        type="text"
+                        value={selectedNode.expression || ''}
+                        onChange={(e) => updateSelectedNode({ expression: e.target.value })}
+                        className="input-field w-full rounded px-2.5 py-1 text-xs font-mono"
+                      />
+                    </div>
+                  </>
+                )}
 
-              {selectedNode.type === 'condition' && (
-                <div>
-                  <label className="block text-[11px] text-[#7a8296] mb-1">Condition rule</label>
-                  <input
-                    type="text"
-                    value={selectedNode.condition || ''}
-                    onChange={(e) => updateSelectedNode({ condition: e.target.value })}
-                    placeholder="item > 0"
-                    className="input-field w-full rounded px-2.5 py-1 text-xs font-mono"
-                  />
-                </div>
-              )}
-
-              {selectedNode.type === 'operation' && (
-                <>
+                {selectedNode.type === 'output' && (
                   <div>
-                    <label className="block text-[11px] text-[#7a8296] mb-1">Target variable</label>
-                    <input
-                      type="text"
-                      value={selectedNode.targetVar || ''}
-                      onChange={(e) => updateSelectedNode({ targetVar: e.target.value })}
-                      className="input-field w-full rounded px-2.5 py-1 text-xs font-mono"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[11px] text-[#7a8296] mb-1">Action</label>
-                    <select
-                      value={selectedNode.op || '+='}
-                      onChange={(e) => updateSelectedNode({ op: e.target.value })}
-                      className="input-field w-full rounded px-2 py-1 text-xs font-mono"
-                    >
-                      <option value="+=">Add (+)</option>
-                      <option value="-=">Subtract (-)</option>
-                      <option value="*=">Multiply (*)</option>
-                      <option value="=">Assign (=)</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label className="block text-[11px] text-[#7a8296] mb-1">Value expression</label>
+                    <label className="block text-[11px] text-[#7a8296] mb-1">Return variable</label>
                     <input
                       type="text"
                       value={selectedNode.expression || ''}
                       onChange={(e) => updateSelectedNode({ expression: e.target.value })}
+                      placeholder="total"
                       className="input-field w-full rounded px-2.5 py-1 text-xs font-mono"
                     />
                   </div>
-                </>
-              )}
-
-              {selectedNode.type === 'output' && (
-                <div>
-                  <label className="block text-[11px] text-[#7a8296] mb-1">Return variable</label>
-                  <input
-                    type="text"
-                    value={selectedNode.expression || ''}
-                    onChange={(e) => updateSelectedNode({ expression: e.target.value })}
-                    placeholder="total"
-                    className="input-field w-full rounded px-2.5 py-1 text-xs font-mono"
-                  />
-                </div>
-              )}
-            </div>
-          ) : (
-            <div className="mt-3.5 text-xs text-[#7a8296]">Select a block to inspect its settings.</div>
-          )}
-        </aside>
+                )}
+              </div>
+            ) : (
+              <div className="mt-3.5 text-xs text-[#7a8296]">Select a block to inspect its settings.</div>
+            )}
+          </aside>
+        )}
 
         {/* AI Tutor Drawer with Koog Socratic Reasoning */}
         {tutorOpen && (
