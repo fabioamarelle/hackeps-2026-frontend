@@ -178,3 +178,12 @@ export function gradeStudentTask(token, classId, taskId, studentId, grade, feedb
   )
 }
 
+export function getStudentSubmission(token, classId, taskId, studentId) {
+  return request(
+    `/classes/${classId}/tasks/${taskId}/students/${studentId}/submission`,
+    token,
+    undefined,
+    'GET'
+  )
+}
+

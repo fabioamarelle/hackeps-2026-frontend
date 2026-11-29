@@ -184,6 +184,12 @@ export function GraphEditor({ task, token, onBack, onSolved }) {
   const [draggingNodeId, setDraggingNodeId] = useState(null)
   const [dragOffset, setDragOffset] = useState({ x: 0, y: 0 })
 
+  // Node Resizing State
+  const [resizingNode, setResizingNode] = useState(null) // { id, startW, startH, startX, startY }
+
+  // Wire Moulding Drag State
+  const [draggingWireHandle, setDraggingWireHandle] = useState(null) // { connId }
+
   // Interactive Wiring State
   const [activeWiring, setActiveWiring] = useState(null)
   const [activeTab, setActiveTab] = useState('tests') // 'library' | 'tests'
@@ -388,7 +394,25 @@ export function GraphEditor({ task, token, onBack, onSolved }) {
   }
 
   function handleMouseMove(e) {
-    if (draggingNodeId) {
+    if (resizingNode) {
+      const deltaX = (e.clientX - resizingNode.startX) / zoom
+      const deltaY = (e.clientY - resizingNode.startY) / zoom
+      const nextW = Math.max(180, Math.min(600, Math.round(resizingNode.startW + deltaX)))
+      const nextH = Math.max(80, Math.min(500, Math.round(resizingNode.startH + deltaY)))
+      setNodes((prev) =>
+        prev.map((n) => (n.id === resizingNode.id ? { ...n, width: nextW, height: nextH } : n))
+      )
+    } else if (draggingWireHandle) {
+      const canvasX = Math.round((e.clientX - pan.x) / zoom)
+      const canvasY = Math.round((e.clientY - pan.y) / zoom)
+      setConnections((prev) =>
+        prev.map((c) =>
+          c.id === draggingWireHandle.connId
+            ? { ...c, ctrlPoint: { x: canvasX, y: canvasY } }
+            : c
+        )
+      )
+    } else if (draggingNodeId) {
       setNodes((prev) =>
         prev.map((n) =>
           n.id === draggingNodeId
@@ -410,6 +434,8 @@ export function GraphEditor({ task, token, onBack, onSolved }) {
 
   function handleMouseUp() {
     setDraggingNodeId(null)
+    setResizingNode(null)
+    setDraggingWireHandle(null)
     setIsPanning(false)
   }
 
@@ -540,6 +566,11 @@ export function GraphEditor({ task, token, onBack, onSolved }) {
           {task?.concept_tag && (
             <span className="text-[11px] text-[#7a8296]">
               {task.concept_tag}
+            </span>
+          )}
+          {task?.student_grade !== null && task?.student_grade !== undefined && (
+            <span className="rounded bg-emerald-500/20 px-2 py-0.5 font-mono text-[11px] font-medium text-emerald-400">
+              Grade: {task.student_grade}/10
             </span>
           )}
         </div>
@@ -775,8 +806,10 @@ export function GraphEditor({ task, token, onBack, onSolved }) {
                   }}
                   style={{
                     transform: `translate(${node.x}px, ${node.y}px)`,
+                    width: node.width ? `${node.width}px` : undefined,
+                    minHeight: node.height ? `${node.height}px` : undefined,
                   }}
-                  className={`pointer-events-auto absolute w-60 rounded-lg border transition-shadow z-10 box-border overflow-hidden ${
+                  className={`pointer-events-auto absolute ${node.width ? '' : 'w-60'} rounded-lg border transition-shadow z-10 box-border overflow-hidden group ${
                     isActive
                       ? 'border-[#38bdf8] ring-2 ring-[#38bdf8]/30 bg-[#141b2b]'
                       : isSelected
@@ -810,7 +843,101 @@ export function GraphEditor({ task, token, onBack, onSolved }) {
                   {/* Low-Code Natural Language Description */}
                   <div className="p-3 text-xs leading-relaxed space-y-1.5 w-full box-border">
                     {node.type === 'start' && (
-                      <p className="text-[11px] text-[#7a8296]">Workflow begins here</p>
+                      <div className="space-y-2 w-full">
+                        <p className="text-[11px] text-[#7a8296]">Workflow begins here</p>
+                        
+                        {/* Auto-detected task inputs or user-defined starting variables */}
+                        <div className="rounded border border-[rgba(238,240,245,0.08)] bg-[#07080d]/60 p-2 space-y-1.5">
+                          <div className="flex items-center justify-between text-[10px] text-[#7a8296] font-mono">
+                            <span>START VARIABLES</span>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                const currentVars = Array.isArray(node.startVars) ? node.startVars : []
+                                updateNodeField(node.id, {
+                                  startVars: [...currentVars, { name: `var_${currentVars.length + 1}`, value: '0' }]
+                                })
+                              }}
+                              className="text-[#38bdf8] hover:underline"
+                            >
+                              + Add Var
+                            </button>
+                          </div>
+
+                          {/* Show task input variables */}
+                          {effectiveTestCases?.[0]?.input && (
+                            <div className="space-y-1">
+                              {typeof effectiveTestCases[0].input === 'object' && !Array.isArray(effectiveTestCases[0].input) ? (
+                                Object.entries(effectiveTestCases[0].input).map(([k, v]) => (
+                                  <div key={k} className="flex items-center justify-between text-[11px] font-mono bg-[#11141c] px-2 py-0.5 rounded">
+                                    <span className="text-emerald-400">{k}</span>
+                                    <span className="text-[#a3a9b8] truncate max-w-[120px]" title={JSON.stringify(v)}>
+                                      {JSON.stringify(v)}
+                                    </span>
+                                  </div>
+                                ))
+                              ) : (
+                                <div className="flex items-center justify-between text-[11px] font-mono bg-[#11141c] px-2 py-0.5 rounded">
+                                  <span className="text-emerald-400">items</span>
+                                  <span className="text-[#a3a9b8] truncate max-w-[120px]">
+                                    {JSON.stringify(effectiveTestCases[0].input)}
+                                  </span>
+                                </div>
+                              )}
+                            </div>
+                          )}
+
+                          {/* Show custom start variables if added */}
+                          {Array.isArray(node.startVars) && node.startVars.map((sv, idx) => (
+                            <div key={idx} className="flex items-center gap-1">
+                              <input
+                                type="text"
+                                value={sv.name}
+                                placeholder="name"
+                                onPointerDown={(e) => e.stopPropagation()}
+                                onMouseDown={(e) => e.stopPropagation()}
+                                onClick={(e) => e.stopPropagation()}
+                                onKeyDown={(e) => e.stopPropagation()}
+                                onChange={(e) => {
+                                  const updated = [...node.startVars]
+                                  updated[idx] = { ...updated[idx], name: e.target.value }
+                                  updateNodeField(node.id, { startVars: updated })
+                                }}
+                                className="input-field w-16 rounded px-1.5 py-0.5 font-mono text-[11px] text-[#eef0f5] bg-[#07080d]"
+                              />
+                              <span className="text-[#7a8296] text-[10px]">=</span>
+                              <input
+                                type="text"
+                                value={sv.value}
+                                placeholder="val"
+                                onPointerDown={(e) => e.stopPropagation()}
+                                onMouseDown={(e) => e.stopPropagation()}
+                                onClick={(e) => e.stopPropagation()}
+                                onKeyDown={(e) => e.stopPropagation()}
+                                onChange={(e) => {
+                                  const updated = [...node.startVars]
+                                  updated[idx] = { ...updated[idx], value: e.target.value }
+                                  updateNodeField(node.id, { startVars: updated })
+                                }}
+                                className="input-field min-w-0 flex-1 rounded px-1.5 py-0.5 font-mono text-[11px] text-[#eef0f5] bg-[#07080d]"
+                              />
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation()
+                                  updateNodeField(node.id, {
+                                    startVars: node.startVars.filter((_, i) => i !== idx)
+                                  })
+                                }}
+                                className="text-[#7a8296] hover:text-[#fda4af] text-xs px-1"
+                              >
+                                &times;
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
                     )}
 
                     {node.type === 'variable' && (
@@ -1007,6 +1134,26 @@ export function GraphEditor({ task, token, onBack, onSolved }) {
                       })}
                     </div>
                   )}
+
+                  {/* Resize grabber handle at bottom-right corner */}
+                  <div
+                    onMouseDown={(e) => {
+                      e.stopPropagation()
+                      setResizingNode({
+                        id: node.id,
+                        startW: node.width || 240,
+                        startH: node.height || 120,
+                        startX: e.clientX,
+                        startY: e.clientY,
+                      })
+                    }}
+                    title="Drag to resize block"
+                    className="absolute bottom-0 right-0 w-3.5 h-3.5 cursor-nwse-resize opacity-0 group-hover:opacity-80 hover:opacity-100 flex items-center justify-center pointer-events-auto"
+                  >
+                    <svg viewBox="0 0 6 6" className="w-2 h-2 text-[#7a8296]">
+                      <path d="M 6 0 L 6 6 L 0 6 Z" fill="currentColor" />
+                    </svg>
+                  </div>
                 </div>
               )
             })}
@@ -1053,27 +1200,39 @@ export function GraphEditor({ task, token, onBack, onSolved }) {
                   const portIdx = fromCfg.outputs.findIndex((p) => p.id === c.fromPort)
                   const portOffset = portIdx >= 0 ? 50 + portIdx * 24 : 50
 
-                  // Output port on right side (x + 240), Input target on left side (x)
-                  const x1 = fromN.x + 240
+                  // Output port on right side (x + nodeWidth), Input target on left side (x)
+                  const nodeWidth = fromN.width || 240
+                  const x1 = fromN.x + nodeWidth
                   const y1 = fromN.y + portOffset
                   const x2 = toN.x
                   const y2 = toN.y + 32
 
-                  // Clean orthogonal/curved routing path that avoids intersecting block bodies:
+                  // Clean orthogonal/curved routing path or user-moulded quadratic bezier
                   let pathData
-                  const isBackward = x2 < x1 + 20
+                  let midX = (x1 + x2) / 2
+                  let midY = (y1 + y2) / 2
 
-                  if (isBackward) {
-                    // Loopback routing: route cleanly below or above blocks with wide corridor
-                    const belowY = Math.max(fromN.y + 160, toN.y + 160) + 30
-                    const exitX = x1 + 35
-                    const entryX = x2 - 35
-                    pathData = `M ${x1} ${y1} C ${exitX} ${y1}, ${exitX} ${belowY}, ${(exitX + entryX) / 2} ${belowY} C ${entryX} ${belowY}, ${entryX} ${y2}, ${x2} ${y2}`
+                  if (c.ctrlPoint && typeof c.ctrlPoint.x === 'number' && typeof c.ctrlPoint.y === 'number') {
+                    // Custom moulded curve through control point
+                    midX = c.ctrlPoint.x
+                    midY = c.ctrlPoint.y
+                    pathData = `M ${x1} ${y1} Q ${midX} ${midY}, ${x2} ${y2}`
                   } else {
-                    // Forward flow: Adaptive cubic bezier control points based on horizontal distance
-                    const distance = x2 - x1
-                    const dx = Math.min(Math.max(distance * 0.45, 30), 120)
-                    pathData = `M ${x1} ${y1} C ${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2} ${y2}`
+                    const isBackward = x2 < x1 + 20
+                    if (isBackward) {
+                      // Loopback routing: route cleanly below or above blocks with wide corridor
+                      const belowY = Math.max(fromN.y + (fromN.height || 160), toN.y + (toN.height || 160)) + 30
+                      const exitX = x1 + 35
+                      const entryX = x2 - 35
+                      midX = (exitX + entryX) / 2
+                      midY = belowY
+                      pathData = `M ${x1} ${y1} C ${exitX} ${y1}, ${exitX} ${belowY}, ${midX} ${belowY} C ${entryX} ${belowY}, ${entryX} ${y2}, ${x2} ${y2}`
+                    } else {
+                      // Forward flow: Adaptive cubic bezier control points based on horizontal distance
+                      const distance = x2 - x1
+                      const dx = Math.min(Math.max(distance * 0.45, 30), 120)
+                      pathData = `M ${x1} ${y1} C ${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2} ${y2}`
+                    }
                   }
 
                   const isLoopBody = c.fromPort === 'body'
@@ -1125,6 +1284,24 @@ export function GraphEditor({ task, token, onBack, onSolved }) {
                       >
                         {c.fromPort}
                       </text>
+
+                      {/* Moulding Handle: drag handle to adjust wire curve */}
+                      <circle
+                        cx={midX}
+                        cy={midY}
+                        r={isSelected ? 6 : 4}
+                        className="cursor-grab active:cursor-grabbing transition-transform hover:scale-125"
+                        fill={isSelected ? '#fb7185' : '#38bdf8'}
+                        stroke="#07080d"
+                        strokeWidth="1.5"
+                        onMouseDown={(e) => {
+                          e.stopPropagation()
+                          setSelectedWireId(c.id)
+                          setDraggingWireHandle({ connId: c.id })
+                        }}
+                      >
+                        <title>Drag to mould wire</title>
+                      </circle>
                     </g>
                   )
                 })}

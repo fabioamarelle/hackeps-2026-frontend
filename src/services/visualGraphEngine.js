@@ -26,13 +26,21 @@ export function executeGraph(nodes, connections, initialInput = [1, 2, 3]) {
     }
   }
 
-  // Memory environment
+  // Memory environment - support both single array input and multi-variable object input (e.g. { nums: [2, 7, 11, 15], target: 9 })
+  const isInputObject = initialInput && typeof initialInput === 'object' && !Array.isArray(initialInput)
+  const itemsVal = isInputObject ? (initialInput.items || initialInput.nums || initialInput.list || initialInput.arr || Object.values(initialInput)[0]) : initialInput
+
   const env = {
     input: initialInput,
-    items: initialInput,
-    list: initialInput,
-    arr: initialInput,
+    items: itemsVal,
+    list: itemsVal,
+    arr: itemsVal,
+    nums: isInputObject && initialInput.nums !== undefined ? initialInput.nums : itemsVal,
     output: null,
+  }
+
+  if (isInputObject) {
+    Object.assign(env, initialInput)
   }
 
   const nodeMap = new Map(nodes.map((n) => [n.id, n]))
@@ -87,7 +95,21 @@ export function executeGraph(nodes, connections, initialInput = [1, 2, 3]) {
     let nextNodeId = null
 
     switch (node.type) {
-      case 'start':
+      case 'start': {
+        // If start node has custom user-defined start variables, initialize them
+        if (Array.isArray(node.startVars)) {
+          for (const sv of node.startVars) {
+            if (sv.name && sv.name.trim()) {
+              const val = evalExpr(sv.value ?? '0', env)
+              env[sv.name.trim()] = val
+            }
+          }
+        }
+        stepLog = 'Start execution'
+        nextNodeId = getNextNodeId(node.id, 'out')
+        break
+      }
+
       case 'variable': {
         const varName = node.varName || 'count'
         const val = evalExpr(node.initialValue ?? node.expression ?? '0', env)
@@ -237,7 +259,10 @@ export function runTestSuite(nodes, connections, testCases = []) {
 
   for (let i = 0; i < testCases.length; i++) {
     const tc = testCases[i]
-    const inputVal = tc.input?.items ?? tc.input
+    // If tc.input is an object with multiple keys or not just "items", pass the entire input object
+    const inputVal = (tc.input && typeof tc.input === 'object' && !Array.isArray(tc.input) && Object.keys(tc.input).length > 1)
+      ? tc.input
+      : (tc.input?.items ?? tc.input)
     const expected = tc.expected_output ?? tc.expected
 
     const exec = executeGraph(nodes, connections, inputVal)

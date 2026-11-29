@@ -3,6 +3,7 @@ import { Brand, Icon, UserIdenticon } from './Icons.jsx'
 import { GraphEditor } from './GraphEditor.jsx'
 import { TaskCreatorModal } from './TaskCreatorModal.jsx'
 import { ClassAnalyticsModal } from './ClassAnalyticsModal.jsx'
+import { QRCodeModal, QRScannerModal } from './QRCodeModals.jsx'
 import {
   createClass,
   joinClass,
@@ -50,6 +51,8 @@ function WorkspaceShell({ user, role, token, onLogout }) {
   const [isCreateClassOpen, setIsCreateClassOpen] = useState(false)
   const [isJoinClassOpen, setIsJoinClassOpen] = useState(false)
   const [appointModalClass, setAppointModalClass] = useState(null)
+  const [qrCodeModalData, setQrCodeModalData] = useState(null) // { code, name }
+  const [isQrScannerOpen, setIsQrScannerOpen] = useState(false)
 
   // Form states
   const [adminEmail, setAdminEmail] = useState('')
@@ -470,15 +473,31 @@ function WorkspaceShell({ user, role, token, onLogout }) {
                           {activeClass.name || 'Classroom'}
                         </h1>
                         {activeClass.join_code && (
-                          <button
-                            type="button"
-                            onClick={() => copyJoinCode(activeClass.join_code)}
-                            title="Click to copy join code"
-                            className="inline-flex items-center gap-1.5 rounded-md border border-[rgba(238,240,245,0.08)] bg-[#11141c] px-2 py-0.5 font-mono text-[11px] text-[#a3a9b8] hover:text-[#eef0f5] hover:border-[rgba(238,240,245,0.2)] transition-colors"
-                          >
-                            <Icon name={copiedCode ? 'check' : 'copy'} className="h-3 w-3 text-[#7a8296]" />
-                            <span>{copiedCode ? 'Copied' : activeClass.join_code}</span>
-                          </button>
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => copyJoinCode(activeClass.join_code)}
+                              title="Click to copy join code"
+                              className="inline-flex items-center gap-1.5 rounded-md border border-[rgba(238,240,245,0.08)] bg-[#11141c] px-2 py-0.5 font-mono text-[11px] text-[#a3a9b8] hover:text-[#eef0f5] hover:border-[rgba(238,240,245,0.2)] transition-colors"
+                            >
+                              <Icon name={copiedCode ? 'check' : 'copy'} className="h-3 w-3 text-[#7a8296]" />
+                              <span>{copiedCode ? 'Copied' : activeClass.join_code}</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setQrCodeModalData({ code: activeClass.join_code, name: activeClass.name })}
+                              title="View QR Code"
+                              className="inline-flex items-center gap-1 rounded-md border border-[rgba(238,240,245,0.08)] bg-[#11141c] px-2 py-0.5 text-[11px] text-[#a3a9b8] hover:text-[#38bdf8] hover:border-[#38bdf8]/30 transition-colors"
+                            >
+                              <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                                <rect x="3" y="3" width="7" height="7" rx="1"/>
+                                <rect x="14" y="3" width="7" height="7" rx="1"/>
+                                <rect x="3" y="14" width="7" height="7" rx="1"/>
+                                <rect x="14" y="14" width="7" height="7" rx="1"/>
+                              </svg>
+                              <span>QR</span>
+                            </button>
+                          </div>
                         )}
                       </div>
                       <div className="mt-1 flex items-center gap-2.5 text-xs text-[#7a8296]">
@@ -638,6 +657,25 @@ function WorkspaceShell({ user, role, token, onLogout }) {
                                 <p className="mt-2 text-xs leading-relaxed text-[#7a8296] line-clamp-2">
                                   {t.description || t.theory || 'No description provided'}
                                 </p>
+
+                                {/* Student Grade & Feedback Badge */}
+                                {!isTeacher && (t.student_grade !== null && t.student_grade !== undefined || t.student_status === 'solved') && (
+                                  <div className="mt-3 flex items-center justify-between rounded-lg border border-[rgba(238,240,245,0.08)] bg-[#07080d] px-2.5 py-1.5 font-mono text-[11px]">
+                                    <div className="flex items-center gap-2">
+                                      <span className="text-[#7a8296]">Grade:</span>
+                                      <span className={`font-semibold ${
+                                        (t.student_grade ?? 10) >= 7 ? 'text-emerald-400' : (t.student_grade ?? 10) >= 5 ? 'text-amber-400' : 'text-rose-400'
+                                      }`}>
+                                        {t.student_grade !== null && t.student_grade !== undefined ? `${t.student_grade} / 10` : '10 / 10 (Auto)'}
+                                      </span>
+                                    </div>
+                                    {t.student_feedback && (
+                                      <span className="text-[10px] text-[#a3a9b8] truncate max-w-[140px]" title={t.student_feedback}>
+                                        "{t.student_feedback}"
+                                      </span>
+                                    )}
+                                  </div>
+                                )}
                               </div>
 
                               <div className="mt-4 flex items-center justify-between border-t border-[rgba(238,240,245,0.06)] pt-2.5 text-xs">
@@ -748,14 +786,32 @@ function WorkspaceShell({ user, role, token, onLogout }) {
             </div>
 
             <p className="mt-3 text-xs text-[#7a8296]">
-              Enter the 8-character invite code from your teacher.
+              Enter the 8-character invite code from your teacher, or scan their QR code.
             </p>
 
             <form onSubmit={handleJoinClass} className="mt-4 space-y-4">
               <div>
-                <label className="block text-xs font-medium text-[#a3a9b8] mb-1.5">
-                  Class code
-                </label>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="text-xs font-medium text-[#a3a9b8]">
+                    Class code
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsJoinClassOpen(false)
+                      setIsQrScannerOpen(true)
+                    }}
+                    className="text-xs text-[#38bdf8] hover:underline flex items-center gap-1"
+                  >
+                    <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                      <rect x="3" y="3" width="7" height="7" rx="1"/>
+                      <rect x="14" y="3" width="7" height="7" rx="1"/>
+                      <rect x="3" y="14" width="7" height="7" rx="1"/>
+                      <rect x="14" y="14" width="7" height="7" rx="1"/>
+                    </svg>
+                    <span>Scan QR code</span>
+                  </button>
+                </div>
                 <input
                   type="text"
                   required
@@ -882,6 +938,27 @@ function WorkspaceShell({ user, role, token, onLogout }) {
           token={token}
           tasks={tasks}
           onClose={() => setIsAnalyticsOpen(false)}
+        />
+      )}
+
+      {/* QR Code Display Modal for Teacher / Classroom */}
+      {qrCodeModalData && (
+        <QRCodeModal
+          code={qrCodeModalData.code}
+          className={qrCodeModalData.name}
+          onClose={() => setQrCodeModalData(null)}
+        />
+      )}
+
+      {/* QR Code Scanner Modal for Student */}
+      {isQrScannerOpen && (
+        <QRScannerModal
+          onScanSuccess={(scannedCode) => {
+            setIsQrScannerOpen(false)
+            setJoinCode(scannedCode.toUpperCase())
+            setIsJoinClassOpen(true)
+          }}
+          onClose={() => setIsQrScannerOpen(false)}
         />
       )}
     </div>
