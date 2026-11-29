@@ -718,7 +718,7 @@ export function GraphEditor({ task, token, onBack, onSolved }) {
 
   return (
     <div
-      className="relative flex h-full h-[100dvh] max-h-[100dvh] w-full flex-col bg-[#0b0d14] text-[#eef0f5] select-none overflow-hidden touch-none fixed inset-0"
+      className="relative flex h-screen w-full flex-col bg-[#0b0d14] text-[#eef0f5] select-none overflow-hidden touch-none"
       onMouseMove={handlePointerMove}
       onMouseUp={handlePointerUp}
       onPointerMove={handlePointerMove}
