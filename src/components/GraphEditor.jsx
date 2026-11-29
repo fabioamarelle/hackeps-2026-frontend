@@ -187,8 +187,10 @@ export function GraphEditor({ task, token, onBack, onSolved }) {
   // Node Resizing State
   const [resizingNode, setResizingNode] = useState(null) // { id, startW, startH, startX, startY }
 
-  // Wire Moulding Drag State
-  const [draggingWireHandle, setDraggingWireHandle] = useState(null) // { connId }
+  // Sidebar Dimensions & Resizing State (LeetCode-style customizable layout)
+  const [leftSidebarWidth, setLeftSidebarWidth] = useState(240)
+  const [rightSidebarWidth, setRightSidebarWidth] = useState(240)
+  const [resizingSidebar, setResizingSidebar] = useState(null) // 'left' | 'right'
 
   // Interactive Wiring State
   const [activeWiring, setActiveWiring] = useState(null)
@@ -219,54 +221,56 @@ export function GraphEditor({ task, token, onBack, onSolved }) {
     const el = canvasRef.current
     if (!el) return
 
-    let initialPinchDistance = null
-    let initialZoom = 1
-    let initialMidpoint = { x: 0, y: 0 }
+    let pinchState = null // { initialDist, initialZoom, midX, midY, panX, panY }
 
     function getDistance(t1, t2) {
       const dx = t1.clientX - t2.clientX
       const dy = t1.clientY - t2.clientY
-      return Math.sqrt(dx * dx + dy * dy)
-    }
-
-    function getMidpoint(t1, t2) {
-      return {
-        x: (t1.clientX + t2.clientX) / 2,
-        y: (t1.clientY + t2.clientY) / 2,
-      }
+      return Math.hypot(dx, dy)
     }
 
     function onTouchStartHandler(e) {
       if (e.touches.length === 2) {
         e.preventDefault()
-        initialPinchDistance = getDistance(e.touches[0], e.touches[1])
-        initialZoom = zoom
+        const t1 = e.touches[0]
+        const t2 = e.touches[1]
         const rect = el.getBoundingClientRect()
-        const mid = getMidpoint(e.touches[0], e.touches[1])
-        initialMidpoint = { x: mid.x - rect.left, y: mid.y - rect.top }
+        const clientMidX = (t1.clientX + t2.clientX) / 2
+        const clientMidY = (t1.clientY + t2.clientY) / 2
+
+        pinchState = {
+          initialDist: getDistance(t1, t2),
+          initialZoom: zoom,
+          midX: clientMidX - rect.left,
+          midY: clientMidY - rect.top,
+          panX: pan.x,
+          panY: pan.y,
+        }
       }
     }
 
     function onTouchMoveHandler(e) {
-      if (e.touches.length === 2 && initialPinchDistance !== null) {
+      if (e.touches.length === 2 && pinchState) {
         e.preventDefault()
-        const currentDistance = getDistance(e.touches[0], e.touches[1])
-        const scale = currentDistance / initialPinchDistance
-        const nextZoom = Math.min(Math.max(0.35, initialZoom * scale), 2.5)
+        const currentDist = getDistance(e.touches[0], e.touches[1])
+        if (currentDist > 0 && pinchState.initialDist > 0) {
+          const scale = currentDist / pinchState.initialDist
+          const targetZoom = Math.min(Math.max(0.35, pinchState.initialZoom * scale), 2.5)
 
-        setZoom((prevZoom) => {
-          setPan((prevPan) => ({
-            x: initialMidpoint.x - (initialMidpoint.x - prevPan.x) * (nextZoom / prevZoom),
-            y: initialMidpoint.y - (initialMidpoint.y - prevPan.y) * (nextZoom / prevZoom),
-          }))
-          return nextZoom
-        })
+          // Smooth origin-anchored zoom calculation
+          const zoomRatio = targetZoom / pinchState.initialZoom
+          const newPanX = pinchState.midX - (pinchState.midX - pinchState.panX) * zoomRatio
+          const newPanY = pinchState.midY - (pinchState.midY - pinchState.panY) * zoomRatio
+
+          setZoom(targetZoom)
+          setPan({ x: Math.round(newPanX), y: Math.round(newPanY) })
+        }
       }
     }
 
     function onTouchEndHandler(e) {
       if (e.touches.length < 2) {
-        initialPinchDistance = null
+        pinchState = null
       }
     }
 
@@ -301,14 +305,16 @@ export function GraphEditor({ task, token, onBack, onSolved }) {
     el.addEventListener('touchstart', onTouchStartHandler, { passive: false })
     el.addEventListener('touchmove', onTouchMoveHandler, { passive: false })
     el.addEventListener('touchend', onTouchEndHandler, { passive: true })
+    el.addEventListener('touchcancel', onTouchEndHandler, { passive: true })
 
     return () => {
       el.removeEventListener('wheel', onWheelHandler)
       el.removeEventListener('touchstart', onTouchStartHandler)
       el.removeEventListener('touchmove', onTouchMoveHandler)
       el.removeEventListener('touchend', onTouchEndHandler)
+      el.removeEventListener('touchcancel', onTouchEndHandler)
     }
-  }, [zoom])
+  }, [zoom, pan.x, pan.y])
 
   // Keyboard shortcut to delete selected wire or node
   useEffect(() => {
@@ -469,7 +475,13 @@ export function GraphEditor({ task, token, onBack, onSolved }) {
     const clientX = e.clientX ?? (e.touches && e.touches[0]?.clientX) ?? 0
     const clientY = e.clientY ?? (e.touches && e.touches[0]?.clientY) ?? 0
 
-    if (resizingNode) {
+    if (resizingSidebar === 'left') {
+      const newW = Math.max(160, Math.min(480, clientX))
+      setLeftSidebarWidth(newW)
+    } else if (resizingSidebar === 'right') {
+      const newW = Math.max(160, Math.min(480, window.innerWidth - clientX))
+      setRightSidebarWidth(newW)
+    } else if (resizingNode) {
       const deltaX = (clientX - resizingNode.startX) / zoom
       const deltaY = (clientY - resizingNode.startY) / zoom
       const nextW = Math.max(180, Math.min(600, Math.round(resizingNode.startW + deltaX)))
@@ -477,21 +489,6 @@ export function GraphEditor({ task, token, onBack, onSolved }) {
       setNodes((prev) =>
         prev.map((n) => (n.id === resizingNode.id ? { ...n, width: nextW, height: nextH } : n))
       )
-    } else if (draggingWireHandle) {
-      const rect = canvasRef.current?.getBoundingClientRect()
-      if (rect) {
-        const mouseX = clientX - rect.left
-        const mouseY = clientY - rect.top
-        const canvasX = Math.round((mouseX - pan.x) / zoom)
-        const canvasY = Math.round((mouseY - pan.y) / zoom)
-        setConnections((prev) =>
-          prev.map((c) =>
-            c.id === draggingWireHandle.connId
-              ? { ...c, ctrlPoint: { x: canvasX, y: canvasY } }
-              : c
-          )
-        )
-      }
     } else if (draggingNodeId) {
       const rect = canvasRef.current?.getBoundingClientRect()
       if (rect) {
@@ -520,7 +517,7 @@ export function GraphEditor({ task, token, onBack, onSolved }) {
   function handlePointerUp() {
     setDraggingNodeId(null)
     setResizingNode(null)
-    setDraggingWireHandle(null)
+    setResizingSidebar(null)
     setIsPanning(false)
   }
 
@@ -739,7 +736,10 @@ export function GraphEditor({ task, token, onBack, onSolved }) {
       <div className="relative flex flex-1 overflow-hidden">
         {/* Left Column: Problem & Node Palette (Collapsible on tablet/mobile) */}
         {leftSidebarOpen && (
-          <aside className="w-64 sm:w-60 md:w-56 shrink-0 border-r border-[rgba(238,240,245,0.08)] bg-[#07080d] p-3 flex flex-col z-10 overflow-y-auto">
+          <aside
+            style={{ width: `${leftSidebarWidth}px` }}
+            className="shrink-0 border-r border-[rgba(238,240,245,0.08)] bg-[#07080d] p-3 flex flex-col z-10 overflow-y-auto relative"
+          >
             <div className="border-b border-[rgba(238,240,245,0.08)] pb-2.5">
               <div className="flex items-center justify-between pb-1">
                 <span className="text-xs font-medium text-[#7a8296]">Problem</span>
@@ -873,6 +873,24 @@ export function GraphEditor({ task, token, onBack, onSolved }) {
           </aside>
         )}
 
+        {/* LeetCode-style Draggable Splitter for Left Sidebar */}
+        {leftSidebarOpen && (
+          <div
+            onMouseDown={(e) => {
+              e.preventDefault()
+              setResizingSidebar('left')
+            }}
+            onTouchStart={(e) => {
+              e.preventDefault()
+              setResizingSidebar('left')
+            }}
+            title="Drag to resize panel"
+            className="w-1.5 hover:w-2 bg-transparent hover:bg-[#38bdf8]/40 active:bg-[#38bdf8] cursor-col-resize z-20 transition-all shrink-0 select-none touch-none flex items-center justify-center group"
+          >
+            <div className="h-6 w-0.5 rounded bg-[rgba(238,240,245,0.15)] group-hover:bg-[#38bdf8]" />
+          </div>
+        )}
+
         {/* Center: Infinite Canvas */}
         <div
           ref={canvasRef}
@@ -958,6 +976,9 @@ export function GraphEditor({ task, token, onBack, onSolved }) {
                         style={{ backgroundColor: cfg.dotColor }}
                       />
                       <span className="text-xs font-medium">{cfg.title}</span>
+                      <span className="font-mono text-[9px] px-1 py-0.2 rounded bg-black/40 text-[#a3a9b8] border border-white/5">
+                        #{node.id}
+                      </span>
                     </div>
                     {!node.isStart && (
                       <button
@@ -1288,32 +1309,22 @@ export function GraphEditor({ task, token, onBack, onSolved }) {
                   const x2 = toN.x
                   const y2 = toN.y + 32
 
-                  // Clean orthogonal/curved routing path or user-moulded quadratic bezier
+                  // Clean orthogonal/curved routing path
                   let pathData
-                  let midX = (x1 + x2) / 2
-                  let midY = (y1 + y2) / 2
+                  const isBackward = x2 < x1 + 20
 
-                  if (c.ctrlPoint && typeof c.ctrlPoint.x === 'number' && typeof c.ctrlPoint.y === 'number') {
-                    // Custom moulded curve through control point
-                    midX = c.ctrlPoint.x
-                    midY = c.ctrlPoint.y
-                    pathData = `M ${x1} ${y1} Q ${midX} ${midY}, ${x2} ${y2}`
+                  if (isBackward) {
+                    // Loopback routing: route cleanly below or above blocks with wide corridor
+                    const belowY = Math.max(fromN.y + (fromN.height || 160), toN.y + (toN.height || 160)) + 30
+                    const exitX = x1 + 35
+                    const entryX = x2 - 35
+                    const midX = (exitX + entryX) / 2
+                    pathData = `M ${x1} ${y1} C ${exitX} ${y1}, ${exitX} ${belowY}, ${midX} ${belowY} C ${entryX} ${belowY}, ${entryX} ${y2}, ${x2} ${y2}`
                   } else {
-                    const isBackward = x2 < x1 + 20
-                    if (isBackward) {
-                      // Loopback routing: route cleanly below or above blocks with wide corridor
-                      const belowY = Math.max(fromN.y + (fromN.height || 160), toN.y + (toN.height || 160)) + 30
-                      const exitX = x1 + 35
-                      const entryX = x2 - 35
-                      midX = (exitX + entryX) / 2
-                      midY = belowY
-                      pathData = `M ${x1} ${y1} C ${exitX} ${y1}, ${exitX} ${belowY}, ${midX} ${belowY} C ${entryX} ${belowY}, ${entryX} ${y2}, ${x2} ${y2}`
-                    } else {
-                      // Forward flow: Adaptive cubic bezier control points based on horizontal distance
-                      const distance = x2 - x1
-                      const dx = Math.min(Math.max(distance * 0.45, 30), 120)
-                      pathData = `M ${x1} ${y1} C ${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2} ${y2}`
-                    }
+                    // Forward flow: Adaptive cubic bezier control points based on horizontal distance
+                    const distance = x2 - x1
+                    const dx = Math.min(Math.max(distance * 0.45, 30), 120)
+                    pathData = `M ${x1} ${y1} C ${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2} ${y2}`
                   }
 
                   const isLoopBody = c.fromPort === 'body'
@@ -1365,29 +1376,6 @@ export function GraphEditor({ task, token, onBack, onSolved }) {
                       >
                         {c.fromPort}
                       </text>
-
-                      {/* Moulding Handle: drag handle to adjust wire curve (touch-enabled) */}
-                      <circle
-                        cx={midX}
-                        cy={midY}
-                        r={isSelected ? 7 : 5.5}
-                        className="cursor-grab active:cursor-grabbing hover:opacity-90 touch-none"
-                        fill={isSelected ? '#fb7185' : '#38bdf8'}
-                        stroke="#07080d"
-                        strokeWidth="1.5"
-                        onMouseDown={(e) => {
-                          e.stopPropagation()
-                          setSelectedWireId(c.id)
-                          setDraggingWireHandle({ connId: c.id })
-                        }}
-                        onTouchStart={(e) => {
-                          e.stopPropagation()
-                          setSelectedWireId(c.id)
-                          setDraggingWireHandle({ connId: c.id })
-                        }}
-                      >
-                        <title>Drag to mould wire</title>
-                      </circle>
                     </g>
                   )
                 })}
@@ -1467,9 +1455,30 @@ export function GraphEditor({ task, token, onBack, onSolved }) {
           )}
         </div>
 
+        {/* LeetCode-style Draggable Splitter for Right Sidebar */}
+        {rightSidebarOpen && (
+          <div
+            onMouseDown={(e) => {
+              e.preventDefault()
+              setResizingSidebar('right')
+            }}
+            onTouchStart={(e) => {
+              e.preventDefault()
+              setResizingSidebar('right')
+            }}
+            title="Drag to resize panel"
+            className="w-1.5 hover:w-2 bg-transparent hover:bg-[#38bdf8]/40 active:bg-[#38bdf8] cursor-col-resize z-20 transition-all shrink-0 select-none touch-none flex items-center justify-center group"
+          >
+            <div className="h-6 w-0.5 rounded bg-[rgba(238,240,245,0.15)] group-hover:bg-[#38bdf8]" />
+          </div>
+        )}
+
         {/* Right Column: State Inspector & Block Properties (Collapsible for tablet presentation) */}
         {rightSidebarOpen && (
-          <aside className="w-64 sm:w-60 md:w-56 shrink-0 border-l border-[rgba(238,240,245,0.08)] bg-[#07080d] p-3 flex flex-col z-10 overflow-y-auto">
+          <aside
+            style={{ width: `${rightSidebarWidth}px` }}
+            className="shrink-0 border-l border-[rgba(238,240,245,0.08)] bg-[#07080d] p-3 flex flex-col z-10 overflow-y-auto relative"
+          >
             <div className="flex items-center justify-between border-b border-[rgba(238,240,245,0.08)] pb-2.5">
               <span className="font-medium text-xs text-[#7a8296]">Runtime Memory</span>
               <div className="flex items-center gap-2">
@@ -1505,7 +1514,12 @@ export function GraphEditor({ task, token, onBack, onSolved }) {
             {/* Selected Block Settings */}
             {selectedNode ? (
               <div className="mt-3.5 space-y-2.5 text-xs">
-                <span className="font-medium text-[#7a8296]">Block Settings</span>
+                <div className="flex items-center justify-between pb-1 border-b border-[rgba(238,240,245,0.06)]">
+                  <span className="font-medium text-[#7a8296]">Block Settings</span>
+                  <span className="font-mono text-[10px] text-[#38bdf8] bg-[#38bdf8]/10 px-1.5 py-0.5 rounded border border-[#38bdf8]/20">
+                    ID: {selectedNode.id}
+                  </span>
+                </div>
 
                 {selectedNode.type === 'variable' && (
                   <>
