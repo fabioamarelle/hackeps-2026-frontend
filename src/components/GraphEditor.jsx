@@ -530,9 +530,10 @@ export function GraphEditor({ task, token, onBack, onSolved }) {
           <button
             type="button"
             onClick={onBack}
-            className="rounded border border-[rgba(238,240,245,0.08)] bg-[#11141c] px-2.5 py-1 text-xs text-[#a3a9b8] hover:text-[#eef0f5]"
+            className="flex items-center gap-1.5 rounded-lg border border-rose-500/20 bg-rose-500/10 px-2.5 py-1 text-xs font-medium text-rose-300 hover:bg-rose-500/20 hover:text-rose-200 hover:border-rose-500/30 transition-colors"
           >
-            &larr; Classes
+            <span>&larr;</span>
+            <span>Exit task</span>
           </button>
           <div className="h-4 w-[1px] bg-[rgba(238,240,245,0.08)]" />
           <h1 className="text-xs font-medium text-[#eef0f5]">{task?.title || 'Visual graph'}</h1>
@@ -758,131 +759,6 @@ export function GraphEditor({ task, token, onBack, onSolved }) {
               transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
             }}
           >
-            {/* SVG Precision Curves with Arrowheads */}
-            <svg
-              className="absolute inset-0 h-[10000px] w-[10000px] pointer-events-none -translate-x-[5000px] -translate-y-[5000px]"
-              style={{ overflow: 'visible' }}
-            >
-              <defs>
-                <marker
-                  id="wire-arrow"
-                  viewBox="0 0 10 10"
-                  refX="6"
-                  refY="5"
-                  markerWidth="5"
-                  markerHeight="5"
-                  orient="auto-start-reverse"
-                >
-                  <path d="M 0 1 L 8 5 L 0 9 z" fill="rgba(238, 240, 245, 0.45)" />
-                </marker>
-                <marker
-                  id="wire-arrow-active"
-                  viewBox="0 0 10 10"
-                  refX="6"
-                  refY="5"
-                  markerWidth="5"
-                  markerHeight="5"
-                  orient="auto-start-reverse"
-                >
-                  <path d="M 0 1 L 8 5 L 0 9 z" fill="#38bdf8" />
-                </marker>
-              </defs>
-
-              <g transform="translate(5000, 5000)">
-                {connections.map((c) => {
-                  const fromN = nodes.find((n) => n.id === c.fromNode)
-                  const toN = nodes.find((n) => n.id === c.toNode)
-                  if (!fromN || !toN) return null
-
-                  const fromCfg = NODE_CONFIGS[fromN.type] || NODE_CONFIGS.variable
-
-                  // Calculate exact port height
-                  const portIdx = fromCfg.outputs.findIndex((p) => p.id === c.fromPort)
-                  const portOffset = portIdx >= 0 ? 50 + portIdx * 24 : 50
-
-                  // Output port on right side (x + 224), Input target on left side (x)
-                  const x1 = fromN.x + 224
-                  const y1 = fromN.y + portOffset
-                  const x2 = toN.x
-                  const y2 = toN.y + 32
-
-                  // Calculate routing path:
-                  // 1. Forward flow (toN is to the right of fromN) -> elegant horizontal S-curve
-                  // 2. Loopback / repeat flow (toN is to the left of fromN) -> routes smoothly around blocks without cutting across them
-                  let pathData
-                  const isBackward = x2 < x1 + 30
-
-                  if (isBackward) {
-                    // Loopback routing: exit right, loop down or up, enter from left
-                    const loopDrop = y2 >= y1 ? 40 : -40
-                    const rightMargin = Math.max(x1 + 35, x1 + (x1 - x2) * 0.1)
-                    const leftMargin = Math.min(x2 - 35, x2 - (x1 - x2) * 0.1)
-                    const midY = Math.max(fromN.y + 120, toN.y + 120) + 20
-
-                    // Smooth multi-segment cubic bezier curve
-                    pathData = `M ${x1} ${y1} C ${rightMargin} ${y1}, ${rightMargin} ${midY}, ${(x1 + x2) / 2} ${midY} C ${leftMargin} ${midY}, ${leftMargin} ${y2}, ${x2} ${y2}`
-                  } else {
-                    // Forward flow: Adaptive cubic bezier control points based on distance
-                    const distance = x2 - x1
-                    const dx = Math.min(Math.max(distance * 0.5, 40), 160)
-                    pathData = `M ${x1} ${y1} C ${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2} ${y2}`
-                  }
-
-                  const isLoopBody = c.fromPort === 'body'
-                  const isFalse = c.fromPort === 'false'
-                  const isSelected = selectedWireId === c.id
-                  const isWireActive = activeStep?.nodeId === fromN.id
-
-                  return (
-                    <g key={c.id} className="pointer-events-auto">
-                      {/* Invisible wider hit-target for effortless clicking/selecting */}
-                      <path
-                        d={pathData}
-                        fill="none"
-                        stroke="transparent"
-                        strokeWidth="16"
-                        className="cursor-pointer"
-                        onClick={(e) => {
-                          e.stopPropagation()
-                          setSelectedWireId(c.id)
-                          setSelectedNodeId(null)
-                        }}
-                      />
-
-                      {/* Visible render line */}
-                      <path
-                        d={pathData}
-                        fill="none"
-                        stroke={
-                          isSelected
-                            ? '#fb7185'
-                            : isWireActive
-                            ? '#38bdf8'
-                            : fromCfg.dotColor || 'rgba(238, 240, 245, 0.35)'
-                        }
-                        strokeWidth={isSelected ? '2.5' : isWireActive ? '2.5' : '1.75'}
-                        strokeDasharray={isLoopBody ? '5 3' : (isFalse ? '3 3' : 'none')}
-                        opacity={isSelected ? 1 : isWireActive ? 1 : 0.75}
-                        markerEnd={isWireActive ? 'url(#wire-arrow-active)' : 'url(#wire-arrow)'}
-                      />
-
-                      {/* Port Label */}
-                      <text
-                        x={x1 + 8}
-                        y={y1 - 4}
-                        fill={fromCfg.dotColor}
-                        fontSize="9"
-                        fontFamily="monospace"
-                        className="pointer-events-none"
-                      >
-                        {c.fromPort}
-                      </text>
-                    </g>
-                  )
-                })}
-              </g>
-            </svg>
-
             {/* Visual Scripting Nodes */}
             {nodes.map((node) => {
               const cfg = NODE_CONFIGS[node.type] || NODE_CONFIGS.variable
@@ -900,7 +776,7 @@ export function GraphEditor({ task, token, onBack, onSolved }) {
                   style={{
                     transform: `translate(${node.x}px, ${node.y}px)`,
                   }}
-                  className={`pointer-events-auto absolute w-56 rounded-lg border transition-shadow ${
+                  className={`pointer-events-auto absolute w-56 rounded-lg border transition-shadow z-10 ${
                     isActive
                       ? 'border-[#38bdf8] ring-2 ring-[#38bdf8]/30 bg-[#141b2b]'
                       : isSelected
@@ -945,8 +821,10 @@ export function GraphEditor({ task, token, onBack, onSolved }) {
                             type="text"
                             value={node.varName ?? ''}
                             placeholder="name (e.g. total)"
+                            onPointerDown={(e) => e.stopPropagation()}
                             onMouseDown={(e) => e.stopPropagation()}
                             onClick={(e) => e.stopPropagation()}
+                            onKeyDown={(e) => e.stopPropagation()}
                             onChange={(e) => updateNodeField(node.id, { varName: e.target.value })}
                             className="input-field flex-1 rounded px-1.5 py-0.5 font-mono text-xs text-[#eef0f5] bg-[#07080d]"
                           />
@@ -957,8 +835,10 @@ export function GraphEditor({ task, token, onBack, onSolved }) {
                             type="text"
                             value={node.initialValue ?? ''}
                             placeholder="value (e.g. 0)"
+                            onPointerDown={(e) => e.stopPropagation()}
                             onMouseDown={(e) => e.stopPropagation()}
                             onClick={(e) => e.stopPropagation()}
+                            onKeyDown={(e) => e.stopPropagation()}
                             onChange={(e) => updateNodeField(node.id, { initialValue: e.target.value })}
                             className="input-field flex-1 rounded px-1.5 py-0.5 font-mono text-xs text-[#eef0f5] bg-[#07080d]"
                           />
@@ -974,8 +854,10 @@ export function GraphEditor({ task, token, onBack, onSolved }) {
                             type="text"
                             value={node.iteratorVar ?? ''}
                             placeholder="item"
+                            onPointerDown={(e) => e.stopPropagation()}
                             onMouseDown={(e) => e.stopPropagation()}
                             onClick={(e) => e.stopPropagation()}
+                            onKeyDown={(e) => e.stopPropagation()}
                             onChange={(e) => updateNodeField(node.id, { iteratorVar: e.target.value })}
                             className="input-field flex-1 rounded px-1.5 py-0.5 font-mono text-xs text-[#eef0f5] bg-[#07080d]"
                           />
@@ -986,8 +868,10 @@ export function GraphEditor({ task, token, onBack, onSolved }) {
                             type="text"
                             value={node.collection ?? ''}
                             placeholder="items"
+                            onPointerDown={(e) => e.stopPropagation()}
                             onMouseDown={(e) => e.stopPropagation()}
                             onClick={(e) => e.stopPropagation()}
+                            onKeyDown={(e) => e.stopPropagation()}
                             onChange={(e) => updateNodeField(node.id, { collection: e.target.value })}
                             className="input-field flex-1 rounded px-1.5 py-0.5 font-mono text-xs text-[#eef0f5] bg-[#07080d]"
                           />
@@ -1002,8 +886,10 @@ export function GraphEditor({ task, token, onBack, onSolved }) {
                           type="text"
                           value={node.condition ?? ''}
                           placeholder="item > 0"
+                          onPointerDown={(e) => e.stopPropagation()}
                           onMouseDown={(e) => e.stopPropagation()}
                           onClick={(e) => e.stopPropagation()}
+                          onKeyDown={(e) => e.stopPropagation()}
                           onChange={(e) => updateNodeField(node.id, { condition: e.target.value })}
                           className="input-field flex-1 rounded px-1.5 py-0.5 font-mono text-xs text-[#eef0f5] bg-[#07080d]"
                         />
@@ -1012,22 +898,26 @@ export function GraphEditor({ task, token, onBack, onSolved }) {
 
                     {node.type === 'operation' && (
                       <div className="space-y-1.5">
-                        <div className="flex items-center gap-1">
+                        <div className="flex items-center gap-1.5 min-w-0">
                           <input
                             type="text"
                             value={node.targetVar ?? ''}
                             placeholder="var"
+                            onPointerDown={(e) => e.stopPropagation()}
                             onMouseDown={(e) => e.stopPropagation()}
                             onClick={(e) => e.stopPropagation()}
+                            onKeyDown={(e) => e.stopPropagation()}
                             onChange={(e) => updateNodeField(node.id, { targetVar: e.target.value })}
-                            className="input-field w-16 rounded px-1.5 py-0.5 font-mono text-xs text-[#eef0f5] bg-[#07080d]"
+                            className="input-field w-14 shrink-0 rounded px-1.5 py-0.5 font-mono text-xs text-[#eef0f5] bg-[#07080d]"
                           />
                           <select
                             value={node.op || '+='}
+                            onPointerDown={(e) => e.stopPropagation()}
                             onMouseDown={(e) => e.stopPropagation()}
                             onClick={(e) => e.stopPropagation()}
+                            onKeyDown={(e) => e.stopPropagation()}
                             onChange={(e) => updateNodeField(node.id, { op: e.target.value })}
-                            className="input-field rounded px-1 py-0.5 font-mono text-xs text-[#eef0f5] bg-[#07080d]"
+                            className="input-field shrink-0 rounded px-1 py-0.5 font-mono text-xs text-[#eef0f5] bg-[#07080d]"
                           >
                             <option value="+=">+=</option>
                             <option value="-=">-=</option>
@@ -1038,10 +928,12 @@ export function GraphEditor({ task, token, onBack, onSolved }) {
                             type="text"
                             value={node.expression ?? ''}
                             placeholder="expr"
+                            onPointerDown={(e) => e.stopPropagation()}
                             onMouseDown={(e) => e.stopPropagation()}
                             onClick={(e) => e.stopPropagation()}
+                            onKeyDown={(e) => e.stopPropagation()}
                             onChange={(e) => updateNodeField(node.id, { expression: e.target.value })}
-                            className="input-field flex-1 rounded px-1.5 py-0.5 font-mono text-xs text-[#eef0f5] bg-[#07080d]"
+                            className="input-field min-w-0 flex-1 rounded px-1.5 py-0.5 font-mono text-xs text-[#eef0f5] bg-[#07080d]"
                           />
                         </div>
                       </div>
@@ -1054,8 +946,10 @@ export function GraphEditor({ task, token, onBack, onSolved }) {
                           type="text"
                           value={node.expression ?? ''}
                           placeholder="total"
+                          onPointerDown={(e) => e.stopPropagation()}
                           onMouseDown={(e) => e.stopPropagation()}
                           onClick={(e) => e.stopPropagation()}
+                          onKeyDown={(e) => e.stopPropagation()}
                           onChange={(e) => updateNodeField(node.id, { expression: e.target.value })}
                           className="input-field flex-1 rounded px-1.5 py-0.5 font-mono text-xs text-[#eef0f5] bg-[#07080d]"
                         />
@@ -1116,6 +1010,126 @@ export function GraphEditor({ task, token, onBack, onSolved }) {
                 </div>
               )
             })}
+
+            {/* SVG Precision Curves with Arrowheads - Rendered ABOVE nodes for clear visibility */}
+            <svg
+              className="absolute inset-0 h-[10000px] w-[10000px] pointer-events-none -translate-x-[5000px] -translate-y-[5000px] z-20"
+              style={{ overflow: 'visible' }}
+            >
+              <defs>
+                <marker
+                  id="wire-arrow"
+                  viewBox="0 0 10 10"
+                  refX="6"
+                  refY="5"
+                  markerWidth="5"
+                  markerHeight="5"
+                  orient="auto-start-reverse"
+                >
+                  <path d="M 0 1 L 8 5 L 0 9 z" fill="rgba(238, 240, 245, 0.45)" />
+                </marker>
+                <marker
+                  id="wire-arrow-active"
+                  viewBox="0 0 10 10"
+                  refX="6"
+                  refY="5"
+                  markerWidth="5"
+                  markerHeight="5"
+                  orient="auto-start-reverse"
+                >
+                  <path d="M 0 1 L 8 5 L 0 9 z" fill="#38bdf8" />
+                </marker>
+              </defs>
+
+              <g transform="translate(5000, 5000)">
+                {connections.map((c) => {
+                  const fromN = nodes.find((n) => n.id === c.fromNode)
+                  const toN = nodes.find((n) => n.id === c.toNode)
+                  if (!fromN || !toN) return null
+
+                  const fromCfg = NODE_CONFIGS[fromN.type] || NODE_CONFIGS.variable
+
+                  // Calculate exact port height
+                  const portIdx = fromCfg.outputs.findIndex((p) => p.id === c.fromPort)
+                  const portOffset = portIdx >= 0 ? 50 + portIdx * 24 : 50
+
+                  // Output port on right side (x + 224), Input target on left side (x)
+                  const x1 = fromN.x + 224
+                  const y1 = fromN.y + portOffset
+                  const x2 = toN.x
+                  const y2 = toN.y + 32
+
+                  // Clean orthogonal/curved routing path that avoids intersecting block bodies:
+                  let pathData
+                  const isBackward = x2 < x1 + 20
+
+                  if (isBackward) {
+                    // Loopback routing: route cleanly below or above blocks with wide corridor
+                    const belowY = Math.max(fromN.y + 160, toN.y + 160) + 30
+                    const exitX = x1 + 35
+                    const entryX = x2 - 35
+                    pathData = `M ${x1} ${y1} C ${exitX} ${y1}, ${exitX} ${belowY}, ${(exitX + entryX) / 2} ${belowY} C ${entryX} ${belowY}, ${entryX} ${y2}, ${x2} ${y2}`
+                  } else {
+                    // Forward flow: Adaptive cubic bezier control points based on horizontal distance
+                    const distance = x2 - x1
+                    const dx = Math.min(Math.max(distance * 0.45, 30), 120)
+                    pathData = `M ${x1} ${y1} C ${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2} ${y2}`
+                  }
+
+                  const isLoopBody = c.fromPort === 'body'
+                  const isFalse = c.fromPort === 'false'
+                  const isSelected = selectedWireId === c.id
+                  const isWireActive = activeStep?.nodeId === fromN.id
+
+                  return (
+                    <g key={c.id} className="pointer-events-auto">
+                      {/* Invisible wider hit-target for effortless clicking/selecting */}
+                      <path
+                        d={pathData}
+                        fill="none"
+                        stroke="transparent"
+                        strokeWidth="16"
+                        className="cursor-pointer"
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          setSelectedWireId(c.id)
+                          setSelectedNodeId(null)
+                        }}
+                      />
+
+                      {/* Visible render line */}
+                      <path
+                        d={pathData}
+                        fill="none"
+                        stroke={
+                          isSelected
+                            ? '#fb7185'
+                            : isWireActive
+                            ? '#38bdf8'
+                            : fromCfg.dotColor || 'rgba(238, 240, 245, 0.35)'
+                        }
+                        strokeWidth={isSelected ? '2.5' : isWireActive ? '2.5' : '1.75'}
+                        strokeDasharray={isLoopBody ? '5 3' : (isFalse ? '3 3' : 'none')}
+                        opacity={isSelected ? 1 : isWireActive ? 1 : 0.75}
+                        markerEnd={isWireActive ? 'url(#wire-arrow-active)' : 'url(#wire-arrow)'}
+                      />
+
+                      {/* Port Label badge */}
+                      <text
+                        x={x1 + 6}
+                        y={y1 - 4}
+                        fill={fromCfg.dotColor}
+                        fontSize="9"
+                        fontFamily="monospace"
+                        className="pointer-events-none select-none"
+                      >
+                        {c.fromPort}
+                      </text>
+                    </g>
+                  )
+                })}
+              </g>
+            </svg>
           </div>
 
           {/* Floating Playback & Stepper Control Dock */}
@@ -1346,7 +1360,8 @@ export function GraphEditor({ task, token, onBack, onSolved }) {
               <button
                 type="button"
                 onClick={() => setTutorOpen(false)}
-                className="text-xs text-[#7a8296] hover:text-[#eef0f5]"
+                title="Close tutor"
+                className="flex h-5 w-5 items-center justify-center rounded bg-rose-500/10 text-rose-400 border border-rose-500/20 hover:bg-rose-500/20 hover:text-rose-300 transition-colors text-xs font-semibold"
               >
                 &times;
               </button>

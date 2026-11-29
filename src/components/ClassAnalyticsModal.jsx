@@ -147,9 +147,10 @@ export function ClassAnalyticsModal({ classId, className, token, tasks, onClose 
             <button
               type="button"
               onClick={onClose}
-              className="text-xs text-[#7a8296] hover:text-[#eef0f5] ml-2 px-2 py-1 rounded hover:bg-[#1a1e28]"
+              title="Close analytics"
+              className="flex h-6 w-6 items-center justify-center rounded-md bg-rose-500/10 text-rose-400 border border-rose-500/20 hover:bg-rose-500/20 hover:text-rose-300 transition-colors text-sm font-semibold ml-2"
             >
-              &times; Close
+              &times;
             </button>
           </div>
         </div>
@@ -495,7 +496,8 @@ export function ClassAnalyticsModal({ classId, className, token, tasks, onClose 
                 <button
                   type="button"
                   onClick={() => setGradingStudent(null)}
-                  className="text-xs text-[#7a8296] hover:text-[#eef0f5]"
+                  title="Close modal"
+                  className="flex h-5 w-5 items-center justify-center rounded bg-rose-500/10 text-rose-400 border border-rose-500/20 hover:bg-rose-500/20 hover:text-rose-300 transition-colors text-xs font-semibold"
                 >
                   &times;
                 </button>

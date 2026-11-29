@@ -161,9 +161,10 @@ export function TaskCreatorModal({ classId, token, onClose, onTaskCreated }) {
           <button
             type="button"
             onClick={onClose}
-            className="text-xs text-[#7a8296] hover:text-[#eef0f5]"
+            title="Close modal"
+            className="flex h-6 w-6 items-center justify-center rounded-md bg-rose-500/10 text-rose-400 border border-rose-500/20 hover:bg-rose-500/20 hover:text-rose-300 transition-colors text-sm font-semibold"
           >
-            &times; Close
+            &times;
           </button>
         </div>
 
